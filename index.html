@@ -1,0 +1,368 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>WMS — World Media Sport</title>
+  <meta name="description" content="World Media Sport — медийная спортивная лига. Баскетбол, футбол, теннис, регби и киберспорт: звёзды и профессионалы на одной арене, в одном эфире." />
+  <meta name="theme-color" content="#0a0a0b" />
+  <meta property="og:title" content="WMS — World Media Sport" />
+  <meta property="og:description" content="Медийная спортивная лига. Пять дисциплин, одна арена для зрелища." />
+  <meta property="og:image" content="/seq/stadium/d/0040.webp" />
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant:ital,wght@1,500;1,600&family=Fira+Sans+Extra+Condensed:ital,wght@0,300;0,800;0,900;1,800;1,900&family=JetBrains+Mono:wght@400;500&family=Onest:wght@400;500&display=swap" rel="stylesheet" />
+  <link rel="preload" as="image" href="/seq/stadium/d/0001.webp" media="(orientation: landscape)" />
+  <link rel="preload" as="image" href="/seq/stadium/m/0001.webp" media="(orientation: portrait)" />
+  <link rel="stylesheet" href="/src/styles.css" />
+</head>
+<body class="is-loading">
+
+  <!-- ============ LOADER ============ -->
+  <div class="loader" aria-hidden="true">
+    <div class="loader__bar loader__bar--top"></div>
+    <div class="loader__bar loader__bar--bottom"></div>
+    <div class="loader__inner">
+      <div class="leader">
+        <div class="leader__sweep"></div>
+        <svg class="leader__lines" viewBox="0 0 200 200" fill="none">
+          <circle cx="100" cy="100" r="96" />
+          <circle cx="100" cy="100" r="78" />
+          <line x1="100" y1="0" x2="100" y2="200" />
+          <line x1="0" y1="100" x2="200" y2="100" />
+        </svg>
+        <span class="leader__num">3</span>
+      </div>
+      <div class="loader__meta">
+        <span>WMS · Подготовка эфира</span>
+        <span class="loader__count">000</span>
+      </div>
+      <div class="loader__line"><i></i></div>
+    </div>
+  </div>
+
+  <!-- ============ HUD / HEADER ============ -->
+  <header class="hud">
+    <a class="brand" href="#top" aria-label="WMS — на главную">
+      <span class="brand__mark">WMS</span>
+      <span class="brand__name">World<br />Media Sport</span>
+    </a>
+    <nav class="hud__nav" aria-label="Основная навигация">
+      <a href="#disciplines" class="hud__link">Дисциплины</a>
+      <a href="#format" class="hud__link">Формат</a>
+      <a href="#join" class="hud__link">Партнёрам</a>
+    </nav>
+    <div class="hud__right">
+      <a href="#join" class="btn btn--ghost magnetic"><span>Стать частью</span></a>
+      <button class="menu-btn" aria-expanded="false" aria-controls="menu">
+        <span class="menu-btn__label">Меню</span>
+        <span class="menu-btn__icon"><i></i><i></i></span>
+      </button>
+    </div>
+  </header>
+
+  <div class="frame" aria-hidden="true">
+    <i class="frame__c frame__c--tl"></i><i class="frame__c frame__c--tr"></i>
+    <i class="frame__c frame__c--bl"></i><i class="frame__c frame__c--br"></i>
+    <div class="frame__rec"><span class="rec-dot"></span>REC <span class="tc">00:00:00:00</span></div>
+    <div class="frame__chapter"><span class="chapter-num">00</span><span class="chapter-sep"></span><span class="chapter-name">Пролог</span></div>
+  </div>
+
+  <div class="letterbox" aria-hidden="true"><i></i><i></i></div>
+  <div class="grain" aria-hidden="true"></div>
+
+  <div class="cursor" aria-hidden="true">
+    <div class="cursor__box"><i></i><i></i><i></i><i></i></div>
+    <span class="cursor__dot"></span>
+    <span class="cursor__label"></span>
+  </div>
+
+  <!-- ============ TRAILER ============ -->
+  <div class="trailer" role="dialog" aria-modal="true" aria-label="Трейлер сезона" aria-hidden="true">
+    <canvas class="trailer__canvas"></canvas>
+    <div class="trailer__shade"></div>
+    <div class="trailer__word"><span></span></div>
+    <div class="trailer__end">
+      <div class="trailer__end-title">World Media Sport</div>
+      <div class="trailer__end-sub">Сезон 01 · скоро в эфире</div>
+      <div class="trailer__end-actions">
+        <button class="btn btn--solid trailer__replay" type="button" data-cursor="Ещё раз"><span>Смотреть ещё раз</span></button>
+        <a href="#join" class="btn btn--ghost trailer__cta"><span>Стать частью</span></a>
+      </div>
+    </div>
+    <div class="trailer__top">
+      <span class="trailer__live"><i></i>Live · Трейлер сезона 01</span>
+      <button class="trailer__close" type="button" data-cursor="Закрыть">Закрыть <span>✕</span></button>
+    </div>
+    <div class="trailer__bottom">
+      <span class="trailer__tc">00:00:00</span>
+      <div class="trailer__bar"><i></i></div>
+      <span class="trailer__shot">01/07</span>
+    </div>
+    <div class="trailer__flash"></div>
+  </div>
+
+  <!-- ============ MENU ============ -->
+  <div class="menu" id="menu" aria-hidden="true">
+    <div class="menu__bg"></div>
+    <div class="menu__inner">
+      <ol class="menu__list">
+        <li><a href="#ch-basketball" data-seq="basketball"><span class="menu__n">01</span><span class="menu__t">Баскетбол</span></a></li>
+        <li><a href="#ch-football" data-seq="football"><span class="menu__n">02</span><span class="menu__t">Футбол</span></a></li>
+        <li><a href="#ch-tennis" data-seq="tennis"><span class="menu__n">03</span><span class="menu__t">Теннис</span></a></li>
+        <li><a href="#ch-rugby" data-seq="rugby"><span class="menu__n">04</span><span class="menu__t">Регби</span></a></li>
+        <li><a href="#ch-esports" data-seq="esports"><span class="menu__n">05</span><span class="menu__t">Киберспорт</span></a></li>
+      </ol>
+      <div class="menu__side">
+        <div class="menu__preview"><img alt="" /></div>
+        <div class="menu__links">
+          <a href="#format">Формат лиги</a>
+          <a href="#join">Игрокам и партнёрам</a>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <main id="top">
+
+    <!-- ============ HERO ============ -->
+    <section class="scene scene--hero" id="hero" data-seq="stadium" data-chapter="00|Пролог">
+      <div class="stage">
+        <canvas class="stage__canvas"></canvas>
+        <div class="stage__shade"></div>
+
+        <div class="hero">
+          <div class="hero__top">
+            <span class="eyebrow">Медийная спортивная лига</span>
+            <span class="eyebrow eyebrow--dim">Сезон 01</span>
+          </div>
+
+          <h1 class="hero__title" aria-label="World Media Sport">
+            <span class="hero__line"><span>World</span></span>
+            <span class="hero__line hero__line--indent"><span>Media</span><em class="hero__serif">— лига, которую</em></span>
+            <span class="hero__line"><span>Sport</span><em class="hero__serif hero__serif--b">смотрят как кино</em></span>
+          </h1>
+
+          <div class="hero__bottom">
+            <p class="hero__lead">Звёзды интернета и&nbsp;профессионалы выходят на&nbsp;одну площадку. Пять дисциплин, большие арены и&nbsp;эфир, который не&nbsp;хочется переключать.</p>
+            <div class="scroll-cue"><span class="scroll-cue__line"></span><span>Листайте — трансляция начнётся</span></div>
+            <button class="play-badge" type="button" data-cursor="Смотреть" aria-label="Смотреть трейлер сезона">
+              <svg class="play-badge__ring" viewBox="0 0 120 120" aria-hidden="true">
+                <defs><path id="ring" d="M60,60 m-47,0 a47,47 0 1,1 94,0 a47,47 0 1,1 -94,0" /></defs>
+                <text><textPath href="#ring">Трейлер сезона · Смотреть · Трейлер сезона · Смотреть ·</textPath></text>
+              </svg>
+              <span class="play-badge__core"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l11-6.5z" /></svg></span>
+            </button>
+          </div>
+        </div>
+
+        <div class="hero__second">
+          <p class="hero__big"><span>Пять дисциплин.</span><span><em>Одна арена</em> для&nbsp;зрелища.</span></p>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ MANIFESTO ============ -->
+    <section class="manifesto stack" id="manifesto" data-chapter="—|Манифест">
+      <div class="manifesto__inner">
+        <span class="eyebrow">Манифест</span>
+        <p class="manifesto__text" data-words>
+          Мы не&nbsp;транслируем спорт — мы&nbsp;его <em>режиссируем.</em> Блогеры выходят против профессионалов, каждый матч ставится как премьера, а&nbsp;сезон смотрится как сериал: с&nbsp;героями, соперничеством и&nbsp;финалом, который обсуждают неделю.
+        </p>
+        <div class="manifesto__sign">
+          <span class="manifesto__rule"></span>
+          <span>World Media Sport</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ DISCIPLINES INDEX ============ -->
+    <section class="index" id="disciplines" data-chapter="—|Дисциплины">
+      <div class="ticker" aria-hidden="true">
+        <div class="ticker__track">
+          <span>Скоро в эфире</span><i>●</i><span class="o">Сезон 01</span><i>●</i><span>Звёзды против профи</span><i>●</i><span class="o">Медиа × Спорт</span><i>●</i><span>Пять дисциплин</span><i>●</i><span class="o">Одна лига</span><i>●</i>
+        </div>
+      </div>
+      <div class="index__head">
+        <span class="eyebrow">Сезон 01 · Программа</span>
+        <h2 class="index__title">Пять видов спорта.<br /><em>Один стандарт шоу.</em></h2>
+      </div>
+      <ol class="index__list">
+        <li><a href="#ch-basketball" data-seq="basketball" data-count="98"><span class="index__n">01</span><span class="index__name">Баскетбол</span><span class="index__desc">Медиабаскет · 5×5</span><span class="index__arrow">↗</span></a></li>
+        <li><a href="#ch-football" data-seq="football" data-count="94"><span class="index__n">02</span><span class="index__name">Футбол</span><span class="index__desc">Матчи-события на стадионах</span><span class="index__arrow">↗</span></a></li>
+        <li><a href="#ch-tennis" data-seq="tennis" data-count="95"><span class="index__n">03</span><span class="index__name">Теннис</span><span class="index__desc">Дуэли один на один</span><span class="index__arrow">↗</span></a></li>
+        <li><a href="#ch-rugby" data-seq="rugby" data-count="94"><span class="index__n">04</span><span class="index__name">Регби</span><span class="index__desc">Самая жёсткая дисциплина лиги</span><span class="index__arrow">↗</span></a></li>
+        <li><a href="#ch-esports" data-seq="esports" data-count="96"><span class="index__n">05</span><span class="index__name">Киберспорт</span><span class="index__desc">Сцена, зал и онлайн</span><span class="index__arrow">↗</span></a></li>
+      </ol>
+      <div class="index__preview" aria-hidden="true"><img alt="" /><span class="index__preview-tag">Превью</span></div>
+    </section>
+
+    <!-- ============ CHAPTERS ============ -->
+    <section class="scene chapter chapter--a" id="ch-basketball" data-seq="basketball" data-chapter="01|Баскетбол">
+      <div class="stage">
+        <canvas class="stage__canvas"></canvas>
+        <div class="stage__shade"></div>
+        <div class="chapter__ui">
+          <div class="chapter__index"><span class="mono">Глава</span><b>01</b><span class="mono dim">/05</span></div>
+          <h2 class="chapter__title" data-split>Баскетбол</h2>
+          <p class="chapter__tag">Каждый бросок — <em>в прайм-тайм.</em></p>
+          <dl class="chapter__facts">
+            <div><dt>Формат</dt><dd>5×5, четыре периода, полноценное судейство</dd></div>
+            <div><dt>Составы</dt><dd>Блогеры, артисты и экс-профи в одной команде</dd></div>
+            <div><dt>Шоу</dt><dd>Выход игроков под свет, живой комментарий, музыка</dd></div>
+          </dl>
+        </div>
+      </div>
+    </section>
+
+    <section class="scene chapter chapter--b stack" id="ch-football" data-seq="football" data-chapter="02|Футбол" data-focus="0.62">
+      <div class="stage">
+        <canvas class="stage__canvas"></canvas>
+        <div class="stage__shade"></div>
+        <div class="chapter__ui">
+          <div class="chapter__index"><span class="mono">Глава</span><b>02</b><span class="mono dim">/05</span></div>
+          <h2 class="chapter__title" data-split>Футбол</h2>
+          <p class="chapter__tag">Стадион ждёт <em>не&nbsp;результат, а&nbsp;историю.</em></p>
+          <dl class="chapter__facts">
+            <div><dt>Формат</dt><dd>Короткие тайм-слоты под эфир, максимум моментов</dd></div>
+            <div><dt>Арены</dt><dd>Стадионы с трибунами, а не тренировочные поля</dd></div>
+            <div><dt>Сюжет</dt><dd>Дерби медийных команд с собственными фанатами</dd></div>
+          </dl>
+        </div>
+      </div>
+    </section>
+
+    <section class="scene chapter chapter--c stack" id="ch-tennis" data-seq="tennis" data-chapter="03|Теннис">
+      <div class="stage">
+        <canvas class="stage__canvas"></canvas>
+        <div class="stage__shade"></div>
+        <div class="chapter__ui">
+          <div class="chapter__index"><span class="mono">Глава</span><b>03</b><span class="mono dim">/05</span></div>
+          <h2 class="chapter__title" data-split>Теннис</h2>
+          <p class="chapter__tag">Один на один. <em>Негде спрятаться.</em></p>
+          <dl class="chapter__facts">
+            <div><dt>Формат</dt><dd>Дуэли и пары, звёзды против легенд корта</dd></div>
+            <div><dt>Темп</dt><dd>Укороченные сеты — каждый розыгрыш на вес эфира</dd></div>
+            <div><dt>Кадр</dt><dd>Камеры у сетки, микрофоны на игроках</dd></div>
+          </dl>
+        </div>
+      </div>
+    </section>
+
+    <section class="scene chapter chapter--d stack" id="ch-rugby" data-seq="rugby" data-chapter="04|Регби" data-focus="0.7">
+      <div class="stage">
+        <canvas class="stage__canvas"></canvas>
+        <div class="stage__shade"></div>
+        <div class="chapter__ui">
+          <div class="chapter__index"><span class="mono">Глава</span><b>04</b><span class="mono dim">/05</span></div>
+          <h2 class="chapter__title" data-split>Регби</h2>
+          <p class="chapter__tag">Контакт, <em>который слышно в зале.</em></p>
+          <dl class="chapter__facts">
+            <div><dt>Формат</dt><dd>Регби-7: быстрые матчи, открытая игра</dd></div>
+            <div><dt>Вызов</dt><dd>Медийные лица учатся у профессионалов на камеру</dd></div>
+            <div><dt>Эмоция</dt><dd>Самая физическая и самая честная дисциплина лиги</dd></div>
+          </dl>
+        </div>
+      </div>
+    </section>
+
+    <section class="scene chapter chapter--e stack" id="ch-esports" data-seq="esports" data-chapter="05|Киберспорт" data-focus="0.4">
+      <div class="stage">
+        <canvas class="stage__canvas"></canvas>
+        <div class="stage__shade"></div>
+        <div class="chapter__ui">
+          <div class="chapter__index"><span class="mono">Глава</span><b>05</b><span class="mono dim">/05</span></div>
+          <h2 class="chapter__title" data-split data-scramble>Киберспорт</h2>
+          <p class="chapter__tag">Та же арена. <em>Другое оружие.</em></p>
+          <dl class="chapter__facts">
+            <div><dt>Формат</dt><dd>Турниры на сцене: игроки, зал, большой экран</dd></div>
+            <div><dt>Аудитория</dt><dd>Зрители в зале и онлайн в одном эфире</dd></div>
+            <div><dt>Связка</dt><dd>Стримеры лиги — капитаны киберкоманд</dd></div>
+          </dl>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ FORMAT ============ -->
+    <section class="format stack" id="format" data-chapter="—|Формат">
+      <div class="format__pin">
+        <div class="format__head">
+          <span class="eyebrow">Как устроена лига</span>
+          <h2 class="format__title">Не турнир.<br /><em>Сезон-сериал.</em></h2>
+        </div>
+        <div class="format__track">
+          <article class="fcard">
+            <div class="fcard__media"><img src="/seq/basketball/d/0060.webp" alt="" loading="lazy" /></div>
+            <span class="fcard__n">01</span>
+            <h3 class="fcard__t">Герои</h3>
+            <p class="fcard__p">Составы из медийных игроков: блогеры, музыканты, актёры и&nbsp;спортсмены с&nbsp;именем. За&nbsp;каждым — своя аудитория и&nbsp;своя история.</p>
+          </article>
+          <article class="fcard">
+            <div class="fcard__media"><img src="/seq/stadium/d/0050.webp" alt="" loading="lazy" /></div>
+            <span class="fcard__n">02</span>
+            <h3 class="fcard__t">Арена</h3>
+            <p class="fcard__p">Свет, звук, ведущие и&nbsp;выход игроков. Матч собирается как концерт, а&nbsp;не&nbsp;как тренировка.</p>
+          </article>
+          <article class="fcard">
+            <div class="fcard__media"><img src="/seq/tennis/d/0070.webp" alt="" loading="lazy" /></div>
+            <span class="fcard__n">03</span>
+            <h3 class="fcard__t">Эфир</h3>
+            <p class="fcard__p">Мультикамерная трансляция, повторы и&nbsp;графика уровня большого спорта — онлайн и&nbsp;на&nbsp;площадках партнёров.</p>
+          </article>
+          <article class="fcard">
+            <div class="fcard__media"><img src="/seq/esports/d/0070.webp" alt="" loading="lazy" /></div>
+            <span class="fcard__n">04</span>
+            <h3 class="fcard__t">Между матчами</h3>
+            <p class="fcard__p">Влоги из&nbsp;раздевалки, вызовы, соперничество. Сезон продолжается, когда финальный свисток уже прозвучал.</p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ JOIN ============ -->
+    <section class="join" id="join" data-chapter="—|Сезон 01">
+      <div class="join__head">
+        <span class="eyebrow">Сезон 01 собирается сейчас</span>
+        <h2 class="join__title" data-split-lines>Займите своё место<br /><em>в кадре.</em></h2>
+      </div>
+      <ul class="join__rows">
+        <li><a href="#contact" class="jrow"><span class="jrow__who">Зрителям</span><span class="jrow__what">Узнать дату первого матча раньше всех</span><span class="jrow__go">→</span></a></li>
+        <li><a href="#contact" class="jrow"><span class="jrow__who">Игрокам</span><span class="jrow__what">Подать заявку в состав медийной команды</span><span class="jrow__go">→</span></a></li>
+        <li><a href="#contact" class="jrow"><span class="jrow__who">Партнёрам</span><span class="jrow__what">Интеграции, титульное спонсорство, площадки</span><span class="jrow__go">→</span></a></li>
+      </ul>
+
+      <form class="signup" id="contact" novalidate>
+        <label class="signup__label" for="signup-contact">Оставьте почту или телеграм — напишем первыми</label>
+        <div class="signup__row">
+          <input id="signup-contact" name="contact" type="text" autocomplete="email" placeholder="you@mail.ru или @username" required />
+          <button type="submit" class="btn btn--solid magnetic"><span>Отправить</span></button>
+        </div>
+        <p class="signup__note" aria-live="polite"></p>
+      </form>
+    </section>
+
+  </main>
+
+  <!-- ============ FOOTER ============ -->
+  <footer class="footer">
+    <div class="footer__top">
+      <p class="footer__claim">Спорт, <em>снятый как кино.</em></p>
+      <nav class="footer__nav" aria-label="Соцсети">
+        <a href="#" data-todo>Telegram</a>
+        <a href="#" data-todo>VK</a>
+        <a href="#" data-todo>YouTube</a>
+        <a href="#" data-todo>Rutube</a>
+      </nav>
+    </div>
+    <div class="footer__mark" aria-hidden="true"><span>W</span><span>M</span><span>S</span></div>
+    <div class="footer__bottom">
+      <span>© 2026 World Media Sport</span>
+      <span class="dim">Медийная спортивная лига</span>
+      <a href="#top" class="footer__up">Наверх ↑</a>
+    </div>
+  </footer>
+
+  <script type="module" src="/src/main.js"></script>
+</body>
+</html>
