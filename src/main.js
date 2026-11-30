@@ -14,6 +14,8 @@ const REDUCED = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 const FINE_POINTER = window.matchMedia('(hover: hover) and (pointer: fine)').matches;
 const vh = () => window.innerHeight;
 const SEQ_BASE = import.meta.env.BASE_URL + 'seq/';
+const GATE = { cx: 91, cy: 50, fx: 164, fy: 50, w: 236 };
+let gateP = 0;
 const pointer = { x: window.innerWidth / 2, y: window.innerHeight / 2, overStage: false, moved: 0 };
 
 /* ---------------------------------------------------------------
@@ -103,11 +105,27 @@ function playIntro() {
   tl.to('.loader__inner', { opacity: 0, y: -20, duration: 0.6, ease: 'power2.in' })
     .to('.loader__bar--top', { yPercent: -100, duration: 1.4, ease: 'expo.inOut' }, '-=0.1')
     .to('.loader__bar--bottom', { yPercent: 100, duration: 1.4, ease: 'expo.inOut' }, '<')
-    .from(hero.stage.querySelector('.stage__canvas'), { scale: 1.18, duration: 2.4 }, '<')
-    .from('.hero__line > span', { yPercent: 110, duration: 1.5, stagger: 0.09 }, '-=1.6')
-    .from('.hero__serif', { opacity: 0, x: -20, duration: 1.2, stagger: 0.12 }, '-=1.1')
-    .from(['.hero__top', '.hero__bottom'], { opacity: 0, y: 16, duration: 1.2, stagger: 0.1 }, '-=1.1')
+    .from(hero.stage.querySelector('.stage__canvas'), { scale: 1.25, duration: 2.6 }, '<')
+    .from('.gate', { scale: 1.12, transformOrigin: '50% 50%', duration: 2.4 }, '<')
+    .from('.gate__caption > *', { opacity: 0, y: 14, duration: 1.2, stagger: 0.1 }, '-=1.4')
+    .from(['.hero__top', '.scroll-cue', '.play-badge'], { opacity: 0, y: 16, duration: 1.2, stagger: 0.08 }, '-=1.1')
     .from(['.hud', '.frame'], { opacity: 0, duration: 1.2 }, '-=1.2');
+}
+
+/* Logo gate geometry: the mark is a hole in a black plate; scrolling zooms
+   it around a point inside the S's middle bar until video fills the screen. */
+function layoutGate(p = gateP) {
+  gateP = p;
+  const g = $('.gate__logo');
+  if (!g) return;
+  const W = window.innerWidth, H = window.innerHeight;
+  const s0 = (W * (W < 760 ? 0.84 : 0.6)) / GATE.w;
+  const k = Math.pow(p, 3.6);                // accelerate into the letter
+  const s = s0 * (1 + k * 48);
+  const fsx = W / 2 + (GATE.fx - GATE.cx) * s0;
+  const fsy = H / 2 + (GATE.fy - GATE.cy) * s0;
+  g.setAttribute('transform', `translate(${fsx} ${fsy}) scale(${s}) translate(${-GATE.fx} ${-GATE.fy})`);
+  document.documentElement.style.setProperty('--gate-h', 100 * s0 + 'px');
 }
 
 /* ---------------------------------------------------------------
@@ -220,21 +238,43 @@ function buildStacks() {
 function buildHero() {
   const el = hero.el;
   const own = () => '+=' + Math.max(vh(), el.offsetHeight - 2 * vh());
-  if (REDUCED) { gsap.set('.hero__second', { opacity: 0 }); return; }
+  layoutGate(0);
+  window.addEventListener('resize', () => layoutGate());
+  if (REDUCED) {
+    gsap.set(['.gate', '.gate__caption', '.hero__second'], { autoAlpha: 0 });
+    return;
+  }
 
   gsap.set('.hero__big > span', { opacity: 0, yPercent: 40, filter: 'blur(12px)' });
-  const tl = gsap.timeline({ scrollTrigger: { trigger: el, start: 'top top', end: own, scrub: 0.6, invalidateOnRefresh: true } });
-  const z = { v: 1 };
-  tl.to(z, { v: 1.22, ease: 'none', duration: 1, onUpdate: () => hero.seq.set(hero.seq.progress, z.v) }, 0)
-    .to('.hero__line:nth-child(1) > span', { yPercent: -60, opacity: 0, ease: 'power1.in', duration: 0.42 }, 0)
-    .to('.hero__line:nth-child(2) > span', { yPercent: -45, opacity: 0, ease: 'power1.in', duration: 0.42 }, 0.03)
-    .to('.hero__line:nth-child(3) > span', { yPercent: -30, opacity: 0, ease: 'power1.in', duration: 0.42 }, 0.06)
-    .to('.hero__serif', { opacity: 0, duration: 0.25 }, 0)
-    .to(['.hero__top', '.hero__bottom'], { opacity: 0, y: -20, duration: 0.25 }, 0)
-    .to('.letterbox i', { scaleY: 1, ease: 'power2.inOut', duration: 0.35 }, 0.3)
+  gsap.set('.hero__line > span', { yPercent: 110, opacity: 0 });
+  gsap.set(['.hero__serif', '.hero__lead'], { opacity: 0 });
+
+  const tl = gsap.timeline({
+    defaults: { ease: 'none' },
+    scrollTrigger: { trigger: el, start: 'top top', end: own, scrub: 0.8, invalidateOnRefresh: true },
+  });
+  const z = { v: 1.28 };
+  const gate = { p: 0 };
+  tl
+    // 1 — fly through the logo
+    .to(gate, { p: 1, duration: 0.3, onUpdate: () => layoutGate(gate.p) }, 0)
+    .to(z, { v: 1, duration: 0.32, ease: 'power2.out', onUpdate: () => hero.seq.set(hero.seq.progress, z.v) }, 0)
+    .to('.gate__caption', { opacity: 0, y: -20, duration: 0.08 }, 0)
+    .to('.gate', { opacity: 0, duration: 0.05 }, 0.25)
+    // 2 — the headline lands
+    .to('.hero__line > span', { yPercent: 0, opacity: 1, stagger: 0.025, duration: 0.12, ease: 'power3.out' }, 0.3)
+    .to(['.hero__serif', '.hero__lead'], { opacity: 1, stagger: 0.02, duration: 0.08 }, 0.36)
+    // 3 — headline leaves, letterbox closes, second line
+    .to(z, { v: 1.16, duration: 0.45, onUpdate: () => hero.seq.set(hero.seq.progress, z.v) }, 0.55)
+    .to('.hero__line:nth-child(1) > span', { yPercent: -60, opacity: 0, ease: 'power1.in', duration: 0.13 }, 0.55)
+    .to('.hero__line:nth-child(2) > span', { yPercent: -45, opacity: 0, ease: 'power1.in', duration: 0.13 }, 0.565)
+    .to('.hero__line:nth-child(3) > span', { yPercent: -30, opacity: 0, ease: 'power1.in', duration: 0.13 }, 0.58)
+    .to('.hero__serif', { opacity: 0, duration: 0.06 }, 0.55)
+    .to(['.hero__top', '.hero__bottom'], { opacity: 0, y: -20, duration: 0.08 }, 0.55)
+    .to('.letterbox i', { scaleY: 1, ease: 'power2.inOut', duration: 0.12 }, 0.62)
     .to('.hero__big > span',
-      { opacity: 1, yPercent: 0, filter: 'blur(0px)', stagger: 0.08, duration: 0.3, ease: 'power3.out' }, 0.45)
-    .to({}, { duration: 0.25 });
+      { opacity: 1, yPercent: 0, filter: 'blur(0px)', stagger: 0.03, duration: 0.12, ease: 'power3.out' }, 0.72)
+    .to({}, { duration: 0.12 });
 
   // Letterbox opens again as the manifesto slides over.
   gsap.to('.letterbox i', {
@@ -291,6 +331,16 @@ function buildChapters() {
       });
     }
     tl.from(parts, { opacity: 0, y: 30, ease: 'power2.out', stagger: 0.06, duration: 0.5 }, 0.2);
+
+    // Broadcast progress line in the chapter colour.
+    const bar = document.createElement('div');
+    bar.className = 'chapter__progress';
+    bar.innerHTML = '<i></i>';
+    $('.stage', el).appendChild(bar);
+    gsap.fromTo($('i', bar), { scaleX: 0 }, {
+      scaleX: 1, ease: 'none',
+      scrollTrigger: { trigger: el, start: el.classList.contains('stack') ? 'top bottom' : 'top top', end: 'bottom bottom', scrub: true },
+    });
 
     // Slow drift of the title while the chapter plays.
     gsap.to(title, {
@@ -365,10 +415,10 @@ function buildJoin() {
 
 function buildFooter() {
   if (REDUCED) return;
-  gsap.from('.footer__mark span', {
-    yPercent: 100, ease: 'none', stagger: 0.12,
-    scrollTrigger: { trigger: '.footer__mark', start: 'top bottom', end: 'bottom bottom', scrub: 0.6 },
-  });
+  gsap.fromTo('.footer__mark svg',
+    { clipPath: 'inset(100% 0% 0% 0%)', yPercent: 18 },
+    { clipPath: 'inset(0% 0% 0% 0%)', yPercent: 0, ease: 'none',
+      scrollTrigger: { trigger: '.footer__mark', start: 'top bottom', end: 'bottom bottom', scrub: 0.6 } });
 }
 
 /* ---------------------------------------------------------------
@@ -406,6 +456,7 @@ function buildHUD() {
       onToggle: (st) => {
         if (!st.isActive) return;
         setLabel(el.dataset.chapter);
+        document.documentElement.style.setProperty('--accent', el.dataset.color || '#ff5b22');
         // Text sections get a soft shade behind the header; film scenes stay clean.
         document.documentElement.style.setProperty('--hud-bg', el.classList.contains('scene') ? '0' : '1');
       },
@@ -422,7 +473,7 @@ function previewFrames(name) {
   if (previewCache[name]) return previewCache[name];
   const total = manifest[name];
   const list = [];
-  for (let i = 0; i < total; i += 3) {
+  for (let i = 0; i < total; i += 2) {
     const img = new Image();
     img.src = `${SEQ_BASE}${name}/d/${String(i + 1).padStart(4, '0')}.webp`;
     list.push(img);
@@ -431,17 +482,17 @@ function previewFrames(name) {
 }
 
 function buildIndexPreview() {
+  // Hovering a discipline turns the whole section into that sport's footage.
+  const sec = $('.index');
   const list = $('.index__list');
-  const box = $('.index__preview');
-  const img = $('img', box);
-  if (!FINE_POINTER || !list) return;
-
-  const xTo = gsap.quickTo(box, 'x', { duration: 0.7, ease: 'power3' });
-  const yTo = gsap.quickTo(box, 'y', { duration: 0.7, ease: 'power3' });
-  const rTo = gsap.quickTo(box, 'rotate', { duration: 0.9, ease: 'power3' });
-  let lastX = 0, timer = null, frames = [], fi = 0;
+  const bg = $('.index__bg');
+  const img = $('img', bg);
+  if (!FINE_POINTER || !list || REDUCED) return;
+  let timer = null, frames = [], fi = 0, cur = '';
 
   const play = (name) => {
+    if (name === cur) return;
+    cur = name;
     frames = previewFrames(name);
     fi = 0;
     clearInterval(timer);
@@ -449,23 +500,18 @@ function buildIndexPreview() {
       const f = frames[fi % frames.length];
       if (f.complete && f.naturalWidth) img.src = f.src;
       fi++;
-    }, 1000 / 14);
+    }, 1000 / 9);
   };
-
-  list.addEventListener('mousemove', (e) => {
-    const w = box.offsetWidth, h = box.offsetHeight;
-    xTo(e.clientX - w / 2 + 40);
-    yTo(e.clientY - h / 2);
-    rTo(gsap.utils.clamp(-8, 8, (e.clientX - lastX) * 0.4));
-    lastX = e.clientX;
-  });
   $$('a', list).forEach((a) => a.addEventListener('mouseenter', () => {
     play(a.dataset.seq);
-    gsap.to(box, { clipPath: 'inset(0% 0% 0% 0%)', duration: 0.8, ease: 'expo.out' });
+    sec.style.setProperty('--c', getComputedStyle(a).getPropertyValue('--c'));
+    sec.classList.add('is-previewing');
+    gsap.fromTo(img, { scale: 1.08 }, { scale: 1, duration: 1.6, ease: 'expo.out' });
   }));
   list.addEventListener('mouseleave', () => {
+    sec.classList.remove('is-previewing');
     clearInterval(timer);
-    gsap.to(box, { clipPath: 'inset(50% 50% 50% 50%)', duration: 0.6, ease: 'expo.out' });
+    cur = '';
   });
 }
 

@@ -19,6 +19,19 @@
 </head>
 <body class="is-loading">
 
+  <!-- WMS mark: W and M share one stroke as a signal wave, S is cut square -->
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <defs>
+      <clipPath id="wms-clip"><rect x="-60" y="0" width="340" height="100" /></clipPath>
+      <symbol id="wms-mark" viewBox="-27 0 236 100">
+        <g transform="skewX(-14)" clip-path="url(#wms-clip)" fill="none" stroke="currentColor" stroke-width="14">
+          <polyline points="2,-16 21,116 40,30 59,116 78,-16 97,70 116,-16 135,116" stroke-linejoin="miter" stroke-miterlimit="14" />
+          <polyline points="204,7 156,7 156,50 197,50 197,93 149,93" stroke-linejoin="bevel" />
+        </g>
+      </symbol>
+    </defs>
+  </svg>
+
   <!-- ============ LOADER ============ -->
   <div class="loader" aria-hidden="true">
     <div class="loader__bar loader__bar--top"></div>
@@ -45,7 +58,7 @@
   <!-- ============ HUD / HEADER ============ -->
   <header class="hud">
     <a class="brand" href="#top" aria-label="WMS — на главную">
-      <span class="brand__mark">WMS</span>
+      <svg class="brand__mark" viewBox="-27 0 236 100" aria-hidden="true"><use href="#wms-mark" /></svg>
       <span class="brand__name">World<br />Media Sport</span>
     </a>
     <nav class="hud__nav" aria-label="Основная навигация">
@@ -108,11 +121,11 @@
     <div class="menu__bg"></div>
     <div class="menu__inner">
       <ol class="menu__list">
-        <li><a href="#ch-basketball" data-seq="basketball"><span class="menu__n">01</span><span class="menu__t">Баскетбол</span></a></li>
-        <li><a href="#ch-football" data-seq="football"><span class="menu__n">02</span><span class="menu__t">Футбол</span></a></li>
-        <li><a href="#ch-tennis" data-seq="tennis"><span class="menu__n">03</span><span class="menu__t">Теннис</span></a></li>
-        <li><a href="#ch-rugby" data-seq="rugby"><span class="menu__n">04</span><span class="menu__t">Регби</span></a></li>
-        <li><a href="#ch-esports" data-seq="esports"><span class="menu__n">05</span><span class="menu__t">Киберспорт</span></a></li>
+        <li><a href="#ch-basketball" data-seq="basketball" style="--c:#ff6a1f"><span class="menu__n">01</span><span class="menu__t">Баскетбол</span></a></li>
+        <li><a href="#ch-football" data-seq="football" style="--c:#2fe08a"><span class="menu__n">02</span><span class="menu__t">Футбол</span></a></li>
+        <li><a href="#ch-tennis" data-seq="tennis" style="--c:#d8f53c"><span class="menu__n">03</span><span class="menu__t">Теннис</span></a></li>
+        <li><a href="#ch-rugby" data-seq="rugby" style="--c:#ff3b4e"><span class="menu__n">04</span><span class="menu__t">Регби</span></a></li>
+        <li><a href="#ch-esports" data-seq="esports" style="--c:#3de3ff"><span class="menu__n">05</span><span class="menu__t">Киберспорт</span></a></li>
       </ol>
       <div class="menu__side">
         <div class="menu__preview"><img alt="" /></div>
@@ -131,6 +144,21 @@
       <div class="stage">
         <canvas class="stage__canvas"></canvas>
         <div class="stage__shade"></div>
+
+        <!-- logo "gate": black plate with the mark cut out; the camera flies through it -->
+        <svg class="gate" aria-hidden="true">
+          <defs>
+            <mask id="gate-mask" maskUnits="userSpaceOnUse">
+              <rect class="gate__full" x="0" y="0" width="100%" height="100%" fill="#fff" />
+              <g class="gate__logo"><use href="#wms-mark" width="236" height="100" x="-27" style="color:#000" /></g>
+            </mask>
+          </defs>
+          <rect x="0" y="0" width="100%" height="100%" fill="#0a0a0b" mask="url(#gate-mask)" />
+        </svg>
+        <div class="gate__caption" aria-hidden="true">
+          <span>World Media Sport</span>
+          <span class="dim">Медийная спортивная лига · Сезон 01</span>
+        </div>
 
         <div class="hero">
           <div class="hero__top">
@@ -189,17 +217,17 @@
         <h2 class="index__title">Пять видов спорта.<br /><em>Один стандарт шоу.</em></h2>
       </div>
       <ol class="index__list">
-        <li><a href="#ch-basketball" data-seq="basketball" data-count="98"><span class="index__n">01</span><span class="index__name">Баскетбол</span><span class="index__desc">Медиабаскет · 5×5</span><span class="index__arrow">↗</span></a></li>
-        <li><a href="#ch-football" data-seq="football" data-count="94"><span class="index__n">02</span><span class="index__name">Футбол</span><span class="index__desc">Матчи-события на стадионах</span><span class="index__arrow">↗</span></a></li>
-        <li><a href="#ch-tennis" data-seq="tennis" data-count="95"><span class="index__n">03</span><span class="index__name">Теннис</span><span class="index__desc">Дуэли один на один</span><span class="index__arrow">↗</span></a></li>
-        <li><a href="#ch-rugby" data-seq="rugby" data-count="94"><span class="index__n">04</span><span class="index__name">Регби</span><span class="index__desc">Самая жёсткая дисциплина лиги</span><span class="index__arrow">↗</span></a></li>
-        <li><a href="#ch-esports" data-seq="esports" data-count="96"><span class="index__n">05</span><span class="index__name">Киберспорт</span><span class="index__desc">Сцена, зал и онлайн</span><span class="index__arrow">↗</span></a></li>
+        <li><a href="#ch-basketball" data-seq="basketball" style="--c:#ff6a1f" data-count="98"><span class="index__n">01</span><span class="index__name">Баскетбол</span><span class="index__desc">Медиабаскет · 5×5</span><span class="index__arrow">↗</span></a></li>
+        <li><a href="#ch-football" data-seq="football" style="--c:#2fe08a" data-count="94"><span class="index__n">02</span><span class="index__name">Футбол</span><span class="index__desc">Матчи-события на стадионах</span><span class="index__arrow">↗</span></a></li>
+        <li><a href="#ch-tennis" data-seq="tennis" style="--c:#d8f53c" data-count="95"><span class="index__n">03</span><span class="index__name">Теннис</span><span class="index__desc">Дуэли один на один</span><span class="index__arrow">↗</span></a></li>
+        <li><a href="#ch-rugby" data-seq="rugby" style="--c:#ff3b4e" data-count="94"><span class="index__n">04</span><span class="index__name">Регби</span><span class="index__desc">Самая жёсткая дисциплина лиги</span><span class="index__arrow">↗</span></a></li>
+        <li><a href="#ch-esports" data-seq="esports" style="--c:#3de3ff" data-count="96"><span class="index__n">05</span><span class="index__name">Киберспорт</span><span class="index__desc">Сцена, зал и онлайн</span><span class="index__arrow">↗</span></a></li>
       </ol>
-      <div class="index__preview" aria-hidden="true"><img alt="" /><span class="index__preview-tag">Превью</span></div>
+      <div class="index__bg" aria-hidden="true"><img alt="" /></div>
     </section>
 
     <!-- ============ CHAPTERS ============ -->
-    <section class="scene chapter chapter--a" id="ch-basketball" data-seq="basketball" data-chapter="01|Баскетбол">
+    <section class="scene chapter chapter--a" id="ch-basketball" data-seq="basketball" data-color="#ff6a1f" style="--c:#ff6a1f" data-chapter="01|Баскетбол">
       <div class="stage">
         <canvas class="stage__canvas"></canvas>
         <div class="stage__shade"></div>
@@ -216,7 +244,7 @@
       </div>
     </section>
 
-    <section class="scene chapter chapter--b stack" id="ch-football" data-seq="football" data-chapter="02|Футбол" data-focus="0.62">
+    <section class="scene chapter chapter--b stack" id="ch-football" data-seq="football" data-color="#2fe08a" style="--c:#2fe08a" data-chapter="02|Футбол" data-focus="0.62">
       <div class="stage">
         <canvas class="stage__canvas"></canvas>
         <div class="stage__shade"></div>
@@ -233,7 +261,7 @@
       </div>
     </section>
 
-    <section class="scene chapter chapter--c stack" id="ch-tennis" data-seq="tennis" data-chapter="03|Теннис">
+    <section class="scene chapter chapter--c stack" id="ch-tennis" data-seq="tennis" data-color="#d8f53c" style="--c:#d8f53c" data-chapter="03|Теннис">
       <div class="stage">
         <canvas class="stage__canvas"></canvas>
         <div class="stage__shade"></div>
@@ -250,7 +278,7 @@
       </div>
     </section>
 
-    <section class="scene chapter chapter--d stack" id="ch-rugby" data-seq="rugby" data-chapter="04|Регби" data-focus="0.7">
+    <section class="scene chapter chapter--d stack" id="ch-rugby" data-seq="rugby" data-color="#ff3b4e" style="--c:#ff3b4e" data-chapter="04|Регби" data-focus="0.7">
       <div class="stage">
         <canvas class="stage__canvas"></canvas>
         <div class="stage__shade"></div>
@@ -267,7 +295,7 @@
       </div>
     </section>
 
-    <section class="scene chapter chapter--e stack" id="ch-esports" data-seq="esports" data-chapter="05|Киберспорт" data-focus="0.4">
+    <section class="scene chapter chapter--e stack" id="ch-esports" data-seq="esports" data-color="#3de3ff" style="--c:#3de3ff" data-chapter="05|Киберспорт" data-focus="0.4">
       <div class="stage">
         <canvas class="stage__canvas"></canvas>
         <div class="stage__shade"></div>
@@ -332,6 +360,21 @@
         <li><a href="#contact" class="jrow"><span class="jrow__who">Партнёрам</span><span class="jrow__what">Интеграции, титульное спонсорство, площадки</span><span class="jrow__go">→</span></a></li>
       </ul>
 
+      <div class="partners">
+        <div class="partners__head">
+          <span class="eyebrow">Партнёры сезона 01</span>
+          <p class="partners__lead">Места на форме, в эфире и на арене. Пока они свободны.</p>
+        </div>
+        <ul class="partners__grid">
+          <li><a href="#contact"><span class="partners__role">Титульный партнёр</span><span class="partners__state">Слот открыт</span></a></li>
+          <li><a href="#contact"><span class="partners__role">Генеральный партнёр</span><span class="partners__state">Слот открыт</span></a></li>
+          <li><a href="#contact"><span class="partners__role">Партнёр трансляций</span><span class="partners__state">Слот открыт</span></a></li>
+          <li><a href="#contact"><span class="partners__role">Технический партнёр</span><span class="partners__state">Слот открыт</span></a></li>
+          <li><a href="#contact"><span class="partners__role">Экипировка</span><span class="partners__state">Слот открыт</span></a></li>
+          <li><a href="#contact"><span class="partners__role">Медиапартнёр</span><span class="partners__state">Слот открыт</span></a></li>
+        </ul>
+      </div>
+
       <form class="signup" id="contact" novalidate>
         <label class="signup__label" for="signup-contact">Оставьте почту или телеграм — напишем первыми</label>
         <div class="signup__row">
@@ -355,7 +398,7 @@
         <a href="#" data-todo>Rutube</a>
       </nav>
     </div>
-    <div class="footer__mark" aria-hidden="true"><span>W</span><span>M</span><span>S</span></div>
+    <div class="footer__mark" aria-hidden="true"><svg viewBox="-27 0 236 100"><use href="#wms-mark" /></svg></div>
     <div class="footer__bottom">
       <span>© 2026 World Media Sport</span>
       <span class="dim">Медийная спортивная лига</span>

@@ -23,7 +23,7 @@ CLIPS=(
   "football|football.mp4|0|10.4|14|0.74|||"
   "tennis|tennis.mp4|6|13.6|11|0.47|||"
   "rugby|rugby.mp4|0|10.4|14|0.66|KEY||"
-  "esports|esports.mp4|4|12|12|0.42|eq=brightness=-0.05:saturation=0.9||"
+  "esports|esports.mp4|4|12|12|0.42|curves=all='0/0 0.3/0.08 0.55/0.38 0.8/0.78 1/1',eq=saturation=0.55,colorbalance=rs=-0.12:gs=0.02:bs=0.14:rm=-0.06:bm=0.08:rh=0.04:bh=0.02,vignette=PI/4.5||"
 )
 
 want=("$@")

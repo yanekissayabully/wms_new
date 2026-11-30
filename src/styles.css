@@ -2,6 +2,8 @@
    WMS — World Media Sport
    ========================================================= */
 
+@property --accent { syntax: '<color>'; inherits: true; initial-value: #ff5b22; }
+
 :root {
   --ink: #0a0a0b;
   --ink-2: #111113;
@@ -263,7 +265,7 @@ body.at-footer .frame { opacity: 0; }
    Scenes (sticky film stages)
    ========================================================= */
 .scene { position: relative; height: calc(var(--sh) * 3.6); }
-.scene--hero { height: calc(var(--sh) * 3.4); }
+.scene--hero { height: calc(var(--sh) * 4.6); }
 .stage {
   position: sticky; top: 0;
   height: var(--sh); width: 100%;
@@ -787,4 +789,99 @@ main > section { position: relative; }
 }
 @media (prefers-reduced-motion: reduce) {
   .play-badge__ring { animation: none; }
+}
+
+
+/* =========================================================
+   v2 — brand mark, logo gate, discipline colours, partners
+   ========================================================= */
+:root { transition: --accent 0.9s var(--ease); }
+
+.brand__mark { display: block; width: auto; height: 24px; aspect-ratio: 236 / 100; color: var(--bone); overflow: visible; }
+
+/* logo gate */
+.gate { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 2; overflow: visible; }
+.gate__caption {
+  position: absolute; left: 0; right: 0; z-index: 3; pointer-events: none;
+  top: calc(50% + var(--gate-h, 200px) / 2 + 34px);
+  display: grid; justify-items: center; gap: 10px; text-align: center;
+  font-family: var(--mono); font-size: 11px; letter-spacing: 0.22em; text-transform: uppercase;
+}
+.hero { z-index: 4; }
+.hero__second { z-index: 4; }
+
+/* discipline colour codes */
+.chapter__index b { color: var(--c, var(--bone)); }
+.chapter__tag em { color: var(--c, var(--bone)); }
+.chapter__facts dt { color: var(--c, var(--dim)); opacity: 0.85; }
+.chapter__progress {
+  position: absolute; left: 0; right: 0; bottom: 0; height: 2px; z-index: 3; background: rgba(236, 232, 225, 0.08);
+}
+.chapter__progress i { display: block; height: 100%; background: var(--c, var(--accent)); transform-origin: left; transform: scaleX(0); }
+.eyebrow::before, .manifesto__rule, .rec-dot { background: var(--accent); }
+.rec-dot { background: var(--rec); }
+
+.index__n { color: var(--c, var(--dim)); }
+@media (hover: hover) {
+  .index__list a:hover .index__name { color: var(--c, var(--bone)); }
+  .menu__list a:hover .menu__t { color: var(--c, var(--accent)); }
+}
+.menu__n { color: var(--c, var(--dim)); }
+
+/* index: full-bleed footage on hover */
+.index { position: relative; isolation: isolate; }
+.index__bg {
+  position: absolute; inset: 0; z-index: -1; overflow: hidden; pointer-events: none;
+  opacity: 0; transition: opacity 0.9s var(--ease);
+}
+.index__bg img { width: 100%; height: 100%; object-fit: cover; filter: saturate(0.85) contrast(1.05); }
+.index__bg::after {
+  content: ''; position: absolute; inset: 0;
+  background:
+    linear-gradient(to bottom, var(--ink) 0%, rgba(10, 10, 11, 0.55) 30%, rgba(10, 10, 11, 0.55) 70%, var(--ink) 100%),
+    linear-gradient(to right, rgba(10, 10, 11, 0.7), transparent 60%);
+}
+.index.is-previewing .index__bg { opacity: 1; }
+.index.is-previewing .index__head, .index.is-previewing .ticker { opacity: 0.25; transition: opacity 0.6s; }
+.index__head, .ticker { transition: opacity 0.6s; }
+.index.is-previewing .index__list a:not(:hover) { opacity: 0.22; }
+
+/* partners */
+.partners { margin-top: 110px; }
+.partners__head { display: flex; justify-content: space-between; align-items: flex-end; gap: 24px; flex-wrap: wrap; margin-bottom: 28px; }
+.partners__lead { margin: 0; color: var(--mute); font-size: 15px; max-width: 42ch; }
+.partners__grid {
+  list-style: none; margin: 0; padding: 0;
+  display: grid; grid-template-columns: repeat(3, minmax(0, 1fr));
+  border-top: 1px solid var(--line); border-left: 1px solid var(--line);
+}
+.partners__grid li { border-right: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+.partners__grid a {
+  position: relative; display: flex; flex-direction: column; justify-content: space-between; gap: 40px;
+  min-height: 170px; padding: 22px 24px; overflow: hidden; isolation: isolate;
+}
+.partners__grid a::before {
+  content: ''; position: absolute; inset: 0; z-index: -1;
+  background:
+    repeating-linear-gradient(-45deg, rgba(236, 232, 225, 0.05) 0 1px, transparent 1px 10px);
+  opacity: 0; transition: opacity 0.6s var(--ease);
+}
+.partners__role { font-family: var(--display); font-weight: 800; text-transform: uppercase; font-size: clamp(22px, 2vw, 30px); line-height: 1; }
+.partners__state { font-family: var(--mono); font-size: 10px; letter-spacing: 0.16em; text-transform: uppercase; color: var(--dim); display: inline-flex; align-items: center; gap: 8px; transition: color 0.4s; }
+.partners__state::before { content: ''; width: 6px; height: 6px; border: 1px solid currentColor; border-radius: 50%; }
+@media (hover: hover) {
+  .partners__grid a:hover::before { opacity: 1; }
+  .partners__grid a:hover .partners__state { color: var(--accent); }
+}
+
+/* footer mark */
+.footer__mark { display: block; font-size: 0; margin: 7vw 0 3vw; padding: 0; overflow: hidden; }
+.footer__mark svg { display: block; width: 100%; height: auto; aspect-ratio: 236 / 100; color: var(--bone); }
+
+@media (max-width: 760px) {
+  .brand__mark { height: 20px; }
+  .partners { margin-top: 72px; }
+  .partners__grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .partners__grid a { min-height: 128px; padding: 16px; gap: 24px; }
+  .gate__caption { font-size: 10px; letter-spacing: 0.18em; }
 }
