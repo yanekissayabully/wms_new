@@ -196,7 +196,7 @@ export function Car3D({ paint = '#ff5a14', modelUrl, height = '62vh' }: { paint?
     controls.enableDamping = true;
     controls.enablePan = false;
     controls.minDistance = 5;
-    controls.maxDistance = 11;
+    controls.maxDistance = 20;
     controls.minPolarAngle = 0.6;
     controls.maxPolarAngle = 1.45;
     controls.autoRotate = true;
@@ -209,7 +209,9 @@ export function Car3D({ paint = '#ff5a14', modelUrl, height = '62vh' }: { paint?
       renderer.domElement.style.width = '100%';
       renderer.domElement.style.height = '100%';
       camera.aspect = w / h;
-      camera.position.setLength(w < 600 ? 9.6 : 8.4);
+      const aspect = w / h;
+      // Portrait screens need the camera further out to fit the car's length.
+      camera.position.setLength(aspect < 1 ? 8.6 / Math.max(aspect, 0.45) : 8.4);
       camera.updateProjectionMatrix();
     };
     resize();
