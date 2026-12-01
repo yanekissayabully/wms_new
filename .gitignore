@@ -3,3 +3,4 @@ dist
 _source
 .DS_Store
 .env.local
+.seed
