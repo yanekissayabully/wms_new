@@ -2,3 +2,4 @@ node_modules
 dist
 _source
 .DS_Store
+.env.local

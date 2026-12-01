@@ -1,0 +1,57 @@
+rules_version = '2';
+// WMS Hub — Firestore security rules (docs/HUB_SPEC.md §11).
+// Principle: coins, scores, orders and entries are written ONLY by Cloud Functions
+// (Admin SDK bypasses rules). Clients read public data and edit a few own fields.
+service cloud.firestore {
+  match /databases/{db}/documents {
+    function signedIn() { return request.auth != null; }
+    function isAdmin() { return signedIn() && request.auth.token.admin == true; }
+    function isOwner(uid) { return signedIn() && request.auth.uid == uid; }
+    function onlyChanges(keys) { return request.resource.data.diff(resource.data).affectedKeys().hasOnly(keys); }
+
+    // ---------- public reference data ----------
+    match /events/{id}        { allow read: if true; allow write: if isAdmin(); }
+    match /teams/{id}         { allow read: if true; allow write: if isAdmin(); }
+    match /players/{id}       { allow read: if true; allow write: if isAdmin(); }
+    match /matches/{id}       { allow read: if true; allow write: if isAdmin(); }
+    match /matchStats/{id}    { allow read: if true; allow write: if isAdmin(); }
+    match /fantasyRounds/{id} { allow read: if true; allow write: if isAdmin(); }
+    match /pickemStages/{id}  { allow read: if true; allow write: if isAdmin(); }
+    match /storeItems/{id}    { allow read: if true; allow write: if isAdmin(); }
+    match /giveaways/{id}     { allow read: if true; allow write: if isAdmin(); }
+
+    // ---------- users ----------
+    match /users/{uid} {
+      allow read: if true; // public profile: nickname, avatar, bio, ranks
+      // Owner may edit only cosmetic fields. Nickname goes through setNickname().
+      allow update: if isOwner(uid)
+        && onlyChanges(['bio', 'avatarUrl', 'favTeamId'])
+        && (!('bio' in request.resource.data) || (request.resource.data.bio is string && request.resource.data.bio.size() <= 160))
+        && (!('avatarUrl' in request.resource.data) || (request.resource.data.avatarUrl is string && request.resource.data.avatarUrl.size() <= 2048));
+      allow create, delete: if false; // created by onUserCreate
+    }
+    match /nicknames/{nick} { allow read: if true; allow write: if false; }
+
+    // ---------- own private docs (server-written) ----------
+    match /ledger/{id}          { allow read: if isOwner(resource.data.uid) || isAdmin(); allow write: if false; }
+    match /orders/{id}          { allow read: if isOwner(resource.data.uid) || isAdmin(); allow write: if false; }
+    match /fantasyTeams/{id}    { allow read: if true; allow write: if false; }
+    match /giveawayEntries/{id} { allow read: if isOwner(resource.data.uid) || isAdmin(); allow write: if false; }
+    match /checkinCodes/{id}    { allow read, write: if isAdmin(); }
+
+    // ---------- pick'em entries: owner writes until the stage locks ----------
+    match /pickemEntries/{entryId} {
+      function stage() { return get(/databases/$(db)/documents/pickemStages/$(request.resource.data.stageId)).data; }
+      allow read: if isOwner(resource.data.uid) || isAdmin();
+      allow create, update: if signedIn()
+        && entryId == request.resource.data.stageId + '_' + request.auth.uid
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.keys().hasOnly(['uid', 'stageId', 'eventId', 'picks', 'updatedAt'])
+        && request.resource.data.picks is map
+        && request.time >= stage().opensAt
+        && request.time < stage().locksAt
+        && stage().settled == false;
+      allow delete: if false;
+    }
+  }
+}
