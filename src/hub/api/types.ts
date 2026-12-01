@@ -13,6 +13,7 @@ export interface HubEvent {
   endsAt: ISODate;
   venue: { name: string; city: string; address: string };
   format: { groups: string[]; advancePerGroup: number };
+  panoramaUrl?: string;  // equirectangular 360 of the venue
 }
 
 export interface Team {
@@ -25,6 +26,8 @@ export interface Team {
   captainId?: ID;
   motto: string;
   city: string;
+  logoUrl?: string;      // square logo (PNG, transparent)
+  coverUrl?: string;     // wide team photo for the team page hero
 }
 
 export type Position = 'PG' | 'SG' | 'SF' | 'PF' | 'C';
@@ -41,6 +44,7 @@ export interface Player {
   followers: string;     // "1.2M" — social reach, display only
   fantasyPrice: number;  // FC, 4.0–14.0
   bio: string;
+  photoUrl?: string;     // 4:5 portrait
 }
 
 export type MatchStage = 'group' | 'semi' | 'third' | 'final';
@@ -170,6 +174,8 @@ export interface StoreItem {
   delivery: 'pickup' | 'shipping' | 'digital';
   art: { kind: 'jersey' | 'ticket' | 'cap' | 'ball' | 'hoodie' | 'vip' | 'meet' | 'code'; color: string };
   featured?: boolean;
+  imageUrl?: string;     // 4:3 product shot
+  active?: boolean;
 }
 
 export type OrderStatus = 'new' | 'confirmed' | 'ready' | 'shipped' | 'done' | 'cancelled';
@@ -192,6 +198,8 @@ export interface Giveaway {
   drawAt: ISODate;
   seedHash: string;
   entrants: number;
+  modelUrl?: string;     // GLB of the real car, replaces the mystery coupe
+  imageUrl?: string;
 }
 
 /* ---------- Leaderboards ---------- */

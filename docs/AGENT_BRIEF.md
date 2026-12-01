@@ -159,3 +159,56 @@ Node-скрипт, который заливает демо-мир в Firestore 
 - Пишет пачками `db.batch()` не больше 400 операций, логирует количество по коллекциям.
 - Флаг `--dry` печатает, что было бы записано, без записи.
 - Не трогает `users`, `ledger`, `orders`.
+
+---
+
+# Админка (`/admin`)
+
+Вкладки лежат в `src/hub/pages/admin/*.tsx`, каждая — `export default function Admin<Имя>()`. **Эталон — `src/hub/pages/admin/Teams.tsx`**: повторяй его устройство (список `AdminList` + модалка `EditModal` + поля из `ui/admin.tsx`). Импорты из `../../api/...` и `../../ui/...`.
+
+Набор из `src/hub/ui/admin.tsx`:
+- `useAdmin()` → `{ admin, busy, save(col, doc, okText) → Promise<boolean>, remove(col, id, title) → Promise<boolean>, run }`. Коллекции: `'event' | 'teams' | 'players' | 'matches' | 'stats' | 'rounds' | 'pickem' | 'store' | 'giveaway'`. Строки статистики сохраняются через `save('stats', statLine)`: ключ — пара `matchId` + `playerId`.
+- `admin.orders()`, `admin.setOrderStatus(id, status)`, `admin.runJob('settlePickem' | 'scoreRound', id)` → строка-результат (оборачивай в `run(() => …, текст)`).
+- Поля: `TextField`, `TextArea`, `NumberField`, `SelectField`, `DateTimeField` (работает с ISO-строками), `ColorField`, `CheckField`, `ImageField` (ссылка или загрузка файла; задай `aspect` и `maxSide`), а также `FormGrid`, `EditModal` (проп `wide` для широких форм), `AdminList` (`columns: { label, render, align? }[]`), `AdminSection`, `slugify`.
+- Данные читаются через `useWorld()`, как на обычных страницах. После `save` мир обновится сам.
+- Перед сохранением проверяй обязательные поля; если не заполнено, вызывай `toast.err('…')` из `ui/kit`.
+
+## Задача `admin-players` — файл `src/hub/pages/admin/Players.tsx`
+- `AdminSection` «Игроки · N» с кнопкой «+ Игрок».
+- Над списком фильтр по команде: чипы как в `Fantasy.tsx` (`chip` / `chip--accent` с `TeamBadge` size 18).
+- Колонки: `PlayerAvatar` 30 + ник, имя (`mute`), команда (`TeamName` short size 22), позиция, номер, роль (Медиа/Профи), цена FC (`fmt1`), фото (`chip--good` «фото» или «—»).
+- Модалка: ник, имя, команда (`SelectField` из `w.teams`), номер (0–99), позиция (PG/SG/SF/PF/C), роль (`media` — «Медиа», `pro` — «Профи»), рост, подписчики (текст «1.2M»), фэнтези-цена (`step` 0.5, 4–14), био (`TextArea` max 200), фото (`ImageField aspect="4 / 5" maxSide={900}`).
+- id нового игрока: `${teamId}-${slugify(nickname)}`. Удаление — кнопкой в модалке.
+
+## Задача `admin-matches` — файл `src/hub/pages/admin/Matches.tsx`
+- Список матчей по `startsAt`. Колонки: стадия (`stageText` из `ui/match`), хозяева и гости (`TeamName` short), время (`fmtDayTime`), статус (`StatusChip`), счёт.
+- Кнопка «+ Матч» (id `m-${Date.now()}`).
+- Модалка `wide`:
+  - стадия (`group` / `semi` / `third` / `final`), группа (если `group`), тур (число), хозяева и гости (`SelectField` по `w.teams`, плюс вариант «Определится» = пустая строка → сохраняй `null`), начало (`DateTimeField`), статус (Запланирован / Live / Завершён), `liveClock` (если live);
+  - счёт: два `NumberField`; четверти — 4 строки по два `NumberField`; кнопка «Сумма по четвертям → счёт»;
+  - MVP (`SelectField` из игроков обеих команд).
+- В той же модалке блок «Статистика игроков»: для каждой из двух команд таблица игроков её состава с `<input className="input mono" type="number">` (ширина 64px) по колонкам МИН, ОЧК, ПОД, ПЕР, ПХ, БШ, ПОТ, 3О. Начальные значения — из `w.stats` для этого матча.
+- При сохранении модалки сначала `save('matches', match)`, затем для каждого игрока с ненулевой статистикой `save('stats', { matchId, playerId, teamId, min, pts, reb, ast, stl, blk, tov, fg3 }, '')`. Тост «Матч и статистика сохранены» один раз в конце (передавай `okText` только в последний вызов).
+- Подсказка под счётом: «Очки игроков в сумме: N», чтобы сверять с итоговым счётом.
+
+## Задача `admin-games` — файл `src/hub/pages/admin/Games.tsx`
+Три секции (`AdminSection`):
+1. **Пикем** — карточка на каждую стадию из `w.pickem`:
+   - заголовок, статус-чип («Подсчитан» `chip--good` / «Ждёт результатов»), поля «Открытие» и «Закрытие» (`DateTimeField`), бонус за идеальный прогноз;
+   - для каждого вопроса: награда (`NumberField`) и выбор правильного ответа — `chip`-кнопки, выбранные `chip--accent`, ровно `q.picks` штук. Варианты: `groupTeams` — команды группы `q.group`; `semiPair` — две команды матча `q.matchId`; `playoffTeams` — команды полуфиналов; `playoffPlayers` — игроки команд полуфиналов.
+   - Кнопки: «Сохранить» → `save('pickem', stage)` с `results`; «Подсчитать и начислить» → `run(() => admin.runJob('settlePickem', id), …)`, активна, когда у всех вопросов выбрано нужное число ответов и стадия ещё не подсчитана.
+2. **Туры фэнтези** — `AdminList` по `w.rounds`: название, дедлайн (`fmtDayTime`), матчей в туре, статус («Подсчитан» / «—»). Модалка: название, дедлайн, кнопка «Подсчитать тур» → `admin.runJob('scoreRound', id)`.
+3. **Розыгрыш** — форма `w.giveaway`:
+   - название, приз (`prize.name`), стоимость в ₽ (`prize.valueRub`), закрытие приёма, дата розыгрыша, хеш сида (`seedHash`), число участников, ссылка на 3D-модель (`modelUrl`, подсказка «GLB-файл, например /models/car.glb»), картинка (`ImageField aspect="16 / 9"`);
+   - список характеристик `prize.specs`: строки «название / значение» с кнопкой удаления и «+ Характеристика»;
+   - «Сохранить» → `save('giveaway', giveaway)`.
+
+## Задача `admin-store` — файл `src/hub/pages/admin/Store.tsx`
+1. **Товары** — `AdminList`:
+   - колонки: картинка (40×30, `imageUrl` или эмодзи по `art.kind`, как в `pages/Store.tsx`), название, категория, цена (`Coins` size sm), остаток `stock − state.sold[id]`, лимит, активен ли;
+   - модалка: название, подзаголовок, категория (`merch` / `experience` / `tickets` / `digital` с русскими подписями), цена WMC, остаток, лимит на человека, тип выдачи (`pickup` / `shipping` / `digital`), иконка-заглушка `art.kind`, цвет `art.color`, «Рекомендуем» (`featured`), «Показывать в магазине» (`active`, по умолчанию true), фото (`ImageField aspect="4 / 3" maxSide={1200}`);
+   - id нового товара: `slugify(title)`.
+2. **Заказы**:
+   - список из `admin.orders()`: загружай в `useEffect`, перезагружай после смены статуса;
+   - колонки: дата, покупатель (`nickname`), товар, цена, доставка (ФИО, телефон, адрес — мелко `dim`), статус (`SelectField` или `select.input`; при смене → `run(() => admin.setOrderStatus(id, status), 'Статус обновлён')`);
+   - отмена (`cancelled`) возвращает монеты — напиши это подсказкой под заголовком.

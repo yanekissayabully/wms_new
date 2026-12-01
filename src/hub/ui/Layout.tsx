@@ -3,7 +3,7 @@ import { Link, NavLink, Outlet, ScrollRestoration, useLocation } from 'react-rou
 import { useHub } from '../api/hub';
 import { DEMO_PHASES } from '../api/demo-data';
 import { I, type IconName } from './icons';
-import { Coin, Logo, Seg, SignInButton, Toasts, UserAvatar, fmtInt } from './kit';
+import { Coin, Logo, Seg, SignInButton, Toasts, UserAvatar, fmtInt, useAction } from './kit';
 
 interface NavItem { to: string; label: string; icon: IconName; end?: boolean }
 const NAV: { title: string; items: NavItem[] }[] = [
@@ -32,6 +32,7 @@ function useTitle() {
   const { pathname } = useLocation();
   const p = pathname.replace(/^\/hub/, '') || '/';
   if (p.startsWith('/me')) return 'Личный кабинет';
+  if (p.startsWith('/admin')) return 'Админка';
   if (p.startsWith('/u/')) return 'Профиль болельщика';
   const hit = [...ALL].sort((a, b) => b.to.length - a.to.length).find((n) => (n.to === '/' ? p === '/' : p.startsWith(n.to)));
   return hit?.label ?? 'WMS Hub';
@@ -39,13 +40,26 @@ function useTitle() {
 
 function DemoBar() {
   const { state, api } = useHub();
+  const { busy, run } = useAction();
   if (api?.mode !== 'demo' || !state.demo) return null;
+  const d = state.demo;
+  const setPhase = (v: typeof d.phase) => {
+    if (d.customized && !window.confirm('Смена этапа пересоберёт данные и сбросит правки из админки. Продолжить?')) return;
+    api.setDemoPhase?.(v);
+  };
   return (
     <div className="demobar">
       <b>Демо</b>
-      <span>Данные вымышленные, всё хранится в этом браузере. Этап ивента:</span>
-      <Seg value={state.demo.phase} onChange={(v) => api.setDemoPhase?.(v)} items={DEMO_PHASES.map((x) => ({ id: x.id, label: x.label }))} />
-      <button className="btn btn--sm btn--ghost" onClick={() => api.resetDemo?.()}>Сбросить демо</button>
+      <span>Данные вымышленные и хранятся в этом браузере. Этап:</span>
+      <Seg value={d.phase} onChange={setPhase} items={DEMO_PHASES.map((x) => ({ id: x.id, label: x.label }))} />
+      <label className="chip" style={{ cursor: 'pointer', gap: 8 }} title="Снимает дедлайны и даёт права админа">
+        <input type="checkbox" checked={d.unlocked} onChange={(e) => api.setUnlocked?.(e.target.checked)} style={{ accentColor: 'var(--accent)' }} />
+        Открыть всё
+      </label>
+      {state.user && d.unlocked && (
+        <button className="btn btn--sm btn--ghost" disabled={busy} onClick={() => run(() => api.admin!.grantCoins(10000, 'Тестовое пополнение'), '+10 000 WMC')}>+10 000 WMC</button>
+      )}
+      <button className="btn btn--sm btn--ghost" onClick={() => window.confirm('Сбросить демо полностью: профиль, монеты, прогнозы, правки админки?') && api.resetDemo?.()}>Сбросить демо</button>
     </div>
   );
 }
@@ -101,6 +115,12 @@ export function Layout() {
             })}
           </nav>
         ))}
+        {state.user?.role === 'admin' && (
+          <nav className="side__group" aria-label="Управление">
+            <span className="label">Управление</span>
+            <NavLink to="/admin" className={({ isActive }) => `nav-link ${isActive ? 'active' : ''}`}><I.edit /> Админка</NavLink>
+          </nav>
+        )}
         <div className="side__foot">
           <a href="/" className="side__back"><I.back width={16} /> На сайт WMS</a>
         </div>
@@ -136,6 +156,7 @@ export function Layout() {
                 return <Link key={n.to} to={n.to}><Icon />{n.label}</Link>;
               })}
               <Link to="/me"><I.user />Кабинет</Link>
+              {state.user?.role === 'admin' && <Link to="/admin"><I.edit />Админка</Link>}
               <a href="/"><I.back />Сайт WMS</a>
             </div>
           </div>

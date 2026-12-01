@@ -16,6 +16,7 @@ const ZONES: { label: string; yaw: number; pitch: number }[] = [
 function Stadium() {
   const ref = useRef<HTMLDivElement>(null);
   const viewer = useRef<Viewer | null>(null);
+  const panoramaUrl = useWorld().event.panoramaUrl;
 
   useEffect(() => {
     if (!ref.current) return;
@@ -26,7 +27,7 @@ function Stadium() {
       if (!ref.current) return;
       v = new Viewer({
         container: ref.current,
-        panorama: '/stadium/pano-placeholder.jpg',
+        panorama: panoramaUrl || '/stadium/pano-placeholder.jpg',
         navbar: ['zoom', 'fullscreen'],
         defaultZoomLvl: 30,
         touchmoveTwoFingers: true,
@@ -39,7 +40,7 @@ function Stadium() {
       viewer.current = null;
       v?.destroy();
     };
-  }, []);
+  }, [panoramaUrl]);
 
   const go = (yaw: number, pitch: number) => {
     try {

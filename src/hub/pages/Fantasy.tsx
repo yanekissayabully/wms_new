@@ -84,7 +84,7 @@ export default function Fantasy() {
 
   const liveRound = w.rounds.find((r) => now >= Date.parse(r.locksAt) && !r.scored);
   const nextRound = w.rounds.find((r) => now < Date.parse(r.locksAt));
-  const locked = !!liveRound && !!state.fantasy;
+  const locked = !!liveRound && !!state.fantasy && !state.demo?.unlocked;
   const editable = !!state.user && !locked;
 
   const v = validateFantasyTeam(draft, w.players);

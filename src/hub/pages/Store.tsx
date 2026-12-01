@@ -87,7 +87,9 @@ function ItemCard({ item, wide }: { item: StoreItem; wide?: boolean }) {
         background: `radial-gradient(circle at 30% 30%, ${item.art.color}55, transparent 60%), var(--s2)`,
         fontSize: 64, lineHeight: 1,
       }}>
-        <span aria-hidden="true">{ART[item.art.kind]}</span>
+        {item.imageUrl
+          ? <img src={item.imageUrl} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+          : <span aria-hidden="true">{ART[item.art.kind]}</span>}
       </div>
 
       <div className="stack" style={{ gap: 10, alignContent: 'start' }}>

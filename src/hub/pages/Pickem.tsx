@@ -291,7 +291,8 @@ export default function Pickem() {
   useEffect(() => setTab(defaultStage), [defaultStage]);
   const stage = w.pickem.find((s) => s.id === tab)!;
   const st = stageStatus(stage, now);
-  const editable = st.key === 'open';
+  const unlocked = !!state.demo?.unlocked;
+  const editable = st.key === 'open' || unlocked;
   const total = w.pickem.reduce((a, s) => a + maxPickemReward(s), 0);
   const myTotal = w.pickem.reduce((a, s) => a + (s.results ? scorePickem(s, state.picks[s.id]).total : 0), 0);
   const top = [...w.fans].sort((a, b) => b.pickem - a.pickem).slice(0, 5);
@@ -305,6 +306,7 @@ export default function Pickem() {
         <Seg value={tab} onChange={setTab} items={w.pickem.map((s) => ({ id: s.id, label: s.title }))} />
         <div className="row wrap" style={{ gap: 10 }}>
           <span className={`chip ${st.chip}`}>{st.key === 'locked' && <I.lock width={12} />}{st.label}</span>
+          {unlocked && st.key !== 'open' && <span className="chip chip--accent">Тест-режим: можно менять</span>}
           {editable && <span className="row" style={{ gap: 8 }}><span className="label">До закрытия</span><Countdown to={stage.locksAt} compact /></span>}
         </div>
       </div>

@@ -38,6 +38,7 @@ const router = createBrowserRouter([
       { path: 'leaderboard', element: page(() => import('./pages/Leaderboard')) },
       { path: 'me', element: page(() => import('./pages/Profile')) },
       { path: 'u/:nick', element: page(() => import('./pages/PublicProfile')) },
+      { path: 'admin', element: page(() => import('./pages/Admin')) },
       { path: '*', element: page(() => import('./pages/NotFound')) },
     ],
   },

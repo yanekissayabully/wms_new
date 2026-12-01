@@ -62,6 +62,13 @@ export function Coins({ n, size = 'md' }: { n: number; size?: 'sm' | 'md' | 'lg'
 /* ---------------- teams & players ---------------- */
 export function TeamBadge({ team, size = 32 }: { team?: Team; size?: number }) {
   if (!team) return <span className="tbadge" style={{ width: size, height: size, background: 'var(--s3)', color: 'var(--dim)', fontSize: size * 0.34 }}>?</span>;
+  if (team.logoUrl) {
+    return (
+      <span className="tbadge" style={{ width: size, height: size, background: team.color2 }}>
+        <img src={team.logoUrl} alt="" style={{ width: '100%', height: '100%', objectFit: 'contain', padding: size * 0.08 }} />
+      </span>
+    );
+  }
   return (
     <span className="tbadge" style={{ width: size, height: size, background: team.color, color: team.color2, fontSize: size * 0.36 }}>
       {team.short}
@@ -79,6 +86,13 @@ export function TeamName({ team, size = 28, short }: { team?: Team; size?: numbe
 }
 
 export function PlayerAvatar({ player, team, size = 40 }: { player?: Player; team?: Team; size?: number }) {
+  if (player?.photoUrl) {
+    return (
+      <span className="pav" style={{ width: size, height: size, background: team?.color ?? 'var(--s3)' }}>
+        <img src={player.photoUrl} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover', objectPosition: '50% 18%', position: 'relative' }} />
+      </span>
+    );
+  }
   return (
     <span className="pav" style={{ width: size, height: size, background: team?.color ?? 'var(--s3)', color: team?.color2 ?? 'var(--bone)' }}>
       <span className="pav__n" style={{ fontSize: size * 0.46 }}>{player?.number ?? '?'}</span>

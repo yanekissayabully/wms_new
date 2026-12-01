@@ -256,6 +256,29 @@ export const drawGiveaway = onCall(async (req) => {
   return { winnerUid: entrants[idx], index: idx, total: entrants.length, entrantsHash };
 });
 
+/* ---------------- admin: order status (+ refund on cancel) ---------------- */
+const ORDER_STATUSES = ['new', 'confirmed', 'ready', 'shipped', 'done', 'cancelled'];
+export const setOrderStatus = onCall(async (req) => {
+  requireAdmin(req);
+  const { orderId, status } = req.data as { orderId: string; status: string };
+  if (!ORDER_STATUSES.includes(status)) throw new HttpsError('invalid-argument', 'Неизвестный статус');
+  await db.runTransaction(async (tx) => {
+    const oref = db.collection('orders').doc(orderId);
+    const o = (await tx.get(oref)).data();
+    if (!o) throw new HttpsError('not-found', 'Заказ не найден');
+    const refund = status === 'cancelled' && o.status !== 'cancelled';
+    const lref = db.collection('ledger').doc(`refund_${orderId}`);
+    const already = refund ? (await tx.get(lref)).exists : true;
+    tx.update(oref, { status, updatedAt: FieldValue.serverTimestamp() });
+    if (refund && !already) {
+      tx.set(lref, { uid: o.uid, amount: o.price, type: 'refund', title: `Возврат · ${o.title}`, createdAt: FieldValue.serverTimestamp() });
+      tx.update(db.collection('users').doc(o.uid), { coins: FieldValue.increment(o.price) });
+      tx.update(db.collection('storeItems').doc(o.itemId), { sold: FieldValue.increment(-1) });
+    }
+  });
+  return { ok: true };
+});
+
 /* ---------------- admin: manual coin adjustment ---------------- */
 export const adjustCoins = onCall(async (req) => {
   requireAdmin(req);

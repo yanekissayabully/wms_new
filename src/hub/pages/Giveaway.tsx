@@ -27,7 +27,7 @@ export default function Giveaway() {
   const [open, setOpen] = useState(false);
   const [agree, setAgree] = useState(false);
   const [adult, setAdult] = useState(false);
-  const closed = now >= Date.parse(g.closesAt);
+  const closed = now >= Date.parse(g.closesAt) && !state.demo?.unlocked;
   const entrants = g.entrants + (state.giveawayEntered ? 1 : 0);
 
   const enter = async () => {
@@ -39,7 +39,7 @@ export default function Giveaway() {
     <>
       <section className="card card--flush rise" style={{ position: 'relative', background: 'radial-gradient(70% 60% at 50% 70%, rgba(255,106,31,.14), transparent 70%), #08080a' }}>
         <Suspense fallback={<div style={{ height: '62vh', minHeight: 320 }} />}>
-          <Car3D />
+          <Car3D modelUrl={g.modelUrl} />
         </Suspense>
         <div style={{ position: 'absolute', left: 0, right: 0, top: 0, padding: 'clamp(16px,2.4vw,32px)', display: 'flex', justifyContent: 'space-between', gap: 16, pointerEvents: 'none', flexWrap: 'wrap' }}>
           <div>
