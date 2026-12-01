@@ -52,3 +52,43 @@ npm run preview  # посмотреть сборку
 - **Соцсети** в футере стоят как `href="#"` (`data-todo`), их нужно заменить на реальные ссылки.
 - **Тексты глав** (формат, составы и т. п.) — это черновик про то, как может выглядеть продукт. Сверьте их с реальным регламентом.
 - **OG-картинка** сейчас — кадр стадиона. Лучше сделать отдельную 1200×630.
+
+---
+
+# WMS Hub (`/hub`)
+
+Личный кабинет болельщика: матчи, таблицы, команды, игроки, пикем, фэнтези, розыгрыш авто, магазин за WMSCoin. Полная логика — в [docs/HUB_SPEC.md](docs/HUB_SPEC.md).
+
+## Запуск
+
+```bash
+npm install
+npm run dev            # лендинг: http://localhost:5173/, хаб: http://localhost:5173/hub/
+```
+
+Без ключей Firebase хаб работает в **демо-режиме**: все данные вымышленные и хранятся в браузере. Вход через Google имитируется. На полосе «Демо» вверху можно переключать этап ивента (до старта → группы → плей-офф → финал): так видно, как начисляются монеты за пикем и фэнтези.
+
+## Подключить Firebase
+
+1. Создать проект в Firebase и включить **Authentication → Google**, **Firestore**, **Storage**. Перейти на тариф **Blaze**: он нужен для Cloud Functions.
+2. Скопировать `.env.example` в `.env.local` и заполнить ключи веб-приложения. Хаб переключится на Firebase сам.
+3. Задеплоить правила и функции:
+   ```bash
+   npm i -g firebase-tools && firebase login && firebase use <project-id>
+   cd functions && npm install && cd ..
+   firebase deploy --only firestore,storage,functions
+   ```
+4. Залить стартовые данные ивента: `node scripts/seed-firestore.mjs --phase pre` (нужен ключ сервисного аккаунта в `GOOGLE_APPLICATION_CREDENTIALS`).
+5. Выдать себе админа (custom claim `admin: true`), чтобы вызывать подсчёт пикема и фэнтези и проводить розыгрыш.
+
+## Где что
+
+| Путь | Что |
+|---|---|
+| `src/hub/api/types.ts` | Модель данных |
+| `src/hub/api/scoring.ts` | Подсчёт фэнтези-очков, таблиц, пикема. Тот же код работает в Cloud Functions |
+| `src/hub/api/demo.ts`, `demo-data.ts` | Демо-режим и вымышленный мир |
+| `src/hub/api/firebase.ts` | Firebase-режим |
+| `src/hub/pages/*` | Экраны |
+| `functions/src/index.ts` | Серверная экономика: монеты, магазин, розыгрыш, подсчёты |
+| `firestore.rules`, `storage.rules` | Правила безопасности |
