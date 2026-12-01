@@ -45,7 +45,9 @@ export default function Giveaway() {
           <div>
             <div className="label" style={{ color: 'var(--accent)' }}>Главный приз · {w.event.season}</div>
             <h1 className="h1" style={{ marginTop: 10 }}>{g.title}</h1>
-            <p className="mute" style={{ marginTop: 10, maxWidth: '40ch' }}>Модель держим в секрете до открытия сезона. Крутите — она уже в студии.</p>
+            <p className="mute" style={{ marginTop: 10, maxWidth: '40ch' }}>{g.modelUrl
+              ? <><b style={{ color: 'var(--text)' }}>{g.prize.name}</b> уже в студии. Покрутите её — она может стать вашей.</>
+              : 'Модель держим в секрете до открытия сезона. Крутите — она уже в студии.'}</p>
           </div>
           <span className="chip" style={{ alignSelf: 'flex-start' }}><I.swap width={12} /> Потяните, чтобы покрутить</span>
         </div>

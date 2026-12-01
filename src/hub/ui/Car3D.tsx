@@ -121,6 +121,7 @@ function floorShadowTexture() {
 export function Car3D({ paint = '#ff5a14', modelUrl, height = '62vh' }: { paint?: string; modelUrl?: string; height?: string }) {
   const host = useRef<HTMLDivElement>(null);
   const [failed, setFailed] = useState(false);
+  const [progress, setProgress] = useState<number | null>(null);
 
   useEffect(() => {
     const el = host.current;
@@ -133,7 +134,7 @@ export function Car3D({ paint = '#ff5a14', modelUrl, height = '62vh' }: { paint?
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 1.05;
     renderer.shadowMap.enabled = true;
-    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.shadowMap.type = THREE.PCFShadowMap;
     el.appendChild(renderer.domElement);
 
     const scene = new THREE.Scene();
@@ -158,7 +159,7 @@ export function Car3D({ paint = '#ff5a14', modelUrl, height = '62vh' }: { paint?
     scene.add(fill);
 
     // Floor: glossy dark disc + soft contact shadow.
-    const floor = new THREE.Mesh(new THREE.CircleGeometry(9, 64), new THREE.MeshStandardMaterial({ color: 0x0c0c0e, roughness: 0.35, metalness: 0.6 }));
+    const floor = new THREE.Mesh(new THREE.CircleGeometry(9, 64), new THREE.MeshStandardMaterial({ color: 0x0c0c0e, roughness: 0.72, metalness: 0.25 }));
     floor.rotation.x = -Math.PI / 2;
     floor.receiveShadow = true;
     scene.add(floor);
@@ -175,17 +176,27 @@ export function Car3D({ paint = '#ff5a14', modelUrl, height = '62vh' }: { paint?
     const turntable = new THREE.Group();
     scene.add(turntable);
     if (modelUrl) {
-      import('three/addons/loaders/GLTFLoader.js').then(({ GLTFLoader }) => {
-        new GLTFLoader().load(modelUrl, (gltf) => {
+      setProgress(0);
+      Promise.all([
+        import('three/addons/loaders/GLTFLoader.js'),
+        import('three/addons/libs/meshopt_decoder.module.js'),
+      ]).then(([{ GLTFLoader }, { MeshoptDecoder }]) => {
+        const loader = new GLTFLoader();
+        loader.setMeshoptDecoder(MeshoptDecoder);
+        loader.load(modelUrl, (gltf) => {
           const m = gltf.scene;
           const box = new THREE.Box3().setFromObject(m);
           const size = box.getSize(new THREE.Vector3());
           const k = 4.5 / Math.max(size.x, size.z);
           m.scale.setScalar(k);
           box.setFromObject(m);
-          m.position.sub(box.getCenter(new THREE.Vector3())).setY(-box.min.y);
+          const c = box.getCenter(new THREE.Vector3());
+          m.position.set(-c.x, -box.min.y, -c.z);
+          m.traverse((o) => { if ((o as THREE.Mesh).isMesh) { o.castShadow = true; o.receiveShadow = true; } });
           turntable.add(m);
-        }, undefined, () => turntable.add(buildCoupe(paint)));
+          setProgress(null);
+        }, (e) => { if (e.total) setProgress(Math.round((e.loaded / e.total) * 100)); },
+        () => { turntable.add(buildCoupe(paint)); setProgress(null); });
       });
     } else {
       turntable.add(buildCoupe(paint));
@@ -222,11 +233,11 @@ export function Car3D({ paint = '#ff5a14', modelUrl, height = '62vh' }: { paint?
     const io = new IntersectionObserver(([e]) => { visible = e.isIntersecting; });
     io.observe(el);
     let raf = 0;
-    const clock = new THREE.Clock();
+    const t0 = performance.now();
     const loop = () => {
       raf = requestAnimationFrame(loop);
       if (!visible) return;
-      const t = clock.getElapsedTime();
+      const t = (performance.now() - t0) / 1000;
       rim.intensity = 80 + Math.sin(t * 1.3) * 18;
       (ring.material as THREE.MeshBasicMaterial).opacity = 0.4 + Math.sin(t * 2) * 0.15;
       controls.update();
@@ -253,6 +264,12 @@ export function Car3D({ paint = '#ff5a14', modelUrl, height = '62vh' }: { paint?
   return (
     <div ref={host} style={{ position: 'relative', width: '100%', height, minHeight: 320, touchAction: 'pan-y', cursor: 'grab' }}>
       {failed && <div className="empty" style={{ position: 'absolute', inset: 0 }}>3D недоступно на этом устройстве</div>}
+      {progress !== null && (
+        <div style={{ position: 'absolute', inset: 0, display: 'grid', placeContent: 'center', justifyItems: 'center', gap: 10, pointerEvents: 'none' }}>
+          <span className="label">Выкатываем машину · {progress}%</span>
+          <span className="bar" style={{ width: 180 }}><i style={{ width: `${progress}%` }} /></span>
+        </div>
+      )}
     </div>
   );
 }
