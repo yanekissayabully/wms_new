@@ -78,7 +78,7 @@ npm run dev            # лендинг: http://localhost:5173/, хаб: http://
    cd functions && npm install && cd ..
    firebase deploy --only firestore,storage,functions
    ```
-4. Залить стартовые данные ивента: `node scripts/seed-firestore.mjs --phase pre` (нужен ключ сервисного аккаунта в `GOOGLE_APPLICATION_CREDENTIALS`).
+4. Залить стартовые данные ивента: `node --experimental-strip-types scripts/seed-firestore.mjs --phase pre` (нужен ключ сервисного аккаунта в `GOOGLE_APPLICATION_CREDENTIALS`).
 5. Выдать себе админа (custom claim `admin: true`), чтобы вызывать подсчёт пикема и фэнтези и проводить розыгрыш.
 
 ## Где что

@@ -1,13 +1,12 @@
 // npm i -D firebase-admin
-// Usage: node scripts/seed-firestore.mjs --phase pre [--dry]
-import { execSync } from 'node:child_process';
-import { mkdirSync, renameSync, rmSync } from 'node:fs';
+// Usage: node --experimental-strip-types scripts/seed-firestore.mjs --phase pre [--dry]
+// (Node 22.6+ runs the TypeScript data module directly.)
+import { rmSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const OUT_DIR = resolve(ROOT, '.seed');
-const OUT_FILE = resolve(OUT_DIR, 'demo-data.mjs');
 const EVENT_ID = 'wms-basketball-s01';
 const MAX_BATCH = 400;
 const DATE_KEYS = new Set(['startsAt', 'locksAt', 'opensAt', 'closesAt', 'drawAt']);
@@ -19,19 +18,10 @@ function parseArgs(argv) {
 }
 
 async function loadDemoData() {
-  mkdirSync(OUT_DIR, { recursive: true });
-  try {
-    execSync('npx --no-install esbuild src/hub/api/demo-data.ts --bundle --format=esm --platform=node --outfile=.seed/demo-data.mjs', {
-      cwd: ROOT, stdio: 'pipe',
-    });
-  } catch {
-    execSync('npx --no-install tsc --ignoreConfig src/hub/api/demo-data.ts --outDir .seed --module esnext --target es2022 --moduleResolution bundler --skipLibCheck', {
-      cwd: ROOT, stdio: 'pipe',
-    });
-    rmSync(OUT_FILE, { force: true });
-    renameSync(resolve(OUT_DIR, 'demo-data.js'), OUT_FILE);
+  if (!process.execArgv.some((a) => a.includes('strip-types'))) {
+    throw new Error('Запускайте так: node --experimental-strip-types scripts/seed-firestore.mjs --phase pre');
   }
-  return import(pathToFileURL(OUT_FILE).href);
+  return import(pathToFileURL(resolve(ROOT, 'src/hub/api/demo-data.ts')).href);
 }
 
 function buildDocs(world, Timestamp) {

@@ -28,8 +28,11 @@ export default function TeamDetail() {
   return (
     <>
       <section className="card rise" style={{
-        background: `linear-gradient(160deg, ${t.color}26, transparent 60%), var(--s1)`,
-        display: 'grid', gap: 18,
+        background: t.coverUrl
+          ? `linear-gradient(to top, var(--s1) 6%, rgba(17,17,19,.72) 38%, rgba(17,17,19,.12) 75%), url(${t.coverUrl}) center 30% / cover no-repeat, var(--s1)`
+          : `linear-gradient(160deg, ${t.color}26, transparent 60%), var(--s1)`,
+        display: 'grid', gap: 18, alignContent: 'end',
+        minHeight: t.coverUrl ? 'clamp(320px, 42vw, 520px)' : undefined,
       }}>
         <div className="row" style={{ gap: 'clamp(16px,2vw,28px)', flexWrap: 'wrap', alignItems: 'center' }}>
           <TeamBadge team={t} size={120} />

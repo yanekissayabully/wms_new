@@ -7,7 +7,8 @@
     "dev": "vite --host",
     "build": "vite build",
     "preview": "vite preview --host",
-    "frames": "bash scripts/build-frames.sh"
+    "frames": "bash scripts/build-frames.sh",
+    "images": "node scripts/optimize-images.mjs"
   },
   "dependencies": {
     "@photo-sphere-viewer/core": "^5.15.1",

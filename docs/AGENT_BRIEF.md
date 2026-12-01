@@ -151,7 +151,7 @@
 ## Задача `hub-seed` — файл: `scripts/seed-firestore.mjs` (новый)
 
 Node-скрипт, который заливает демо-мир в Firestore для первого запуска Firebase-режима.
-- Запуск: `node scripts/seed-firestore.mjs --phase pre` (переменная `GOOGLE_APPLICATION_CREDENTIALS` указывает на ключ сервисного аккаунта).
+- Запуск: `node --experimental-strip-types scripts/seed-firestore.mjs --phase pre` (переменная `GOOGLE_APPLICATION_CREDENTIALS` указывает на ключ сервисного аккаунта).
 - Использует `firebase-admin` (**не добавляй** в корневой package.json — пользователь поставит сам; в начале файла комментарий `// npm i -D firebase-admin`).
 - Данные берёт из `src/hub/api/demo-data.ts`: импортируй через `tsx` или скомпилируй через `esbuild` (`npx esbuild src/hub/api/demo-data.ts --bundle --format=esm --platform=node --outfile=.seed/demo-data.mjs`, затем `await import`). Используй вариант с esbuild через `child_process.execSync`.
 - Пишет коллекции из `docs/HUB_SPEC.md` §11 для `eventId = 'wms-basketball-s01'`: `events/{id}`, `teams`, `players`, `matches`, `matchStats` (id = `${matchId}_${playerId}`), `fantasyRounds`, `pickemStages`, `storeItems` (+ `active: true`, `sold: 0`), `giveaways`. Каждому документу (кроме `events` и `storeItems`) добавляй `eventId`.

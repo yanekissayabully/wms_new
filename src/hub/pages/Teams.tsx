@@ -29,7 +29,10 @@ export default function Teams() {
               className="card rise"
               style={{
                 display: 'grid', gap: 12, alignContent: 'start',
-                background: `linear-gradient(160deg, ${t.color}26, transparent 60%), var(--s1)`,
+                background: t.coverUrl
+                  ? `linear-gradient(to top, var(--s1) 52%, rgba(17,17,19,.55) 72%, rgba(17,17,19,.05)), url(${t.coverUrl}) center top / 100% auto no-repeat, var(--s1)`
+                  : `linear-gradient(160deg, ${t.color}26, transparent 60%), var(--s1)`,
+                paddingTop: t.coverUrl ? 'clamp(70px, 7vw, 110px)' : undefined,
               }}
             >
               <TeamBadge team={t} size={64} />

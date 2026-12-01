@@ -1,5 +1,6 @@
 // Deterministic demo world. Every team, player and fan here is fictional.
 // `phase` lets the demo show each state of the event (see DemoBar).
+import { PLAYER_PHOTOS as PHOTO_IDS } from './photos.gen.ts';
 import type {
   FanRow, FantasyRound, Giveaway, HubEvent, Match, PickemStage, Player, Position, StatLine, StoreItem, Team,
 } from './types';
@@ -36,7 +37,15 @@ export const TEAMS: Team[] = [
   { id: 'fnt', name: 'Фантомы', short: 'FNT', color: '#e9e5dc', color2: '#131313', group: 'B', motto: 'Нас не видно до сирены', city: 'Сочи' },
   { id: 'rkt', name: 'Ракета', short: 'RKT', color: '#ffb020', color2: '#1c1203', group: 'B', motto: 'Старт через три, два…', city: 'Краснодар' },
 ];
-const STRENGTH: Record<string, number> = { vlk: 0.78, neo: 0.62, ttn: 0.55, bur: 0.42, leg: 0.74, sgn: 0.6, fnt: 0.5, rkt: 0.46 };
+// Generated artwork in public/img (see docs/IMAGE_PROMPTS.md).
+TEAMS.forEach((t) => {
+  t.logoUrl = `/img/teams/${t.id}-logo.webp`;
+  t.coverUrl = `/img/teams/${t.id}-cover.webp`;
+});
+/** Player ids that already have a portrait in public/img/players/<id>.webp (written by `npm run images`). */
+const PLAYER_PHOTOS = new Set(PHOTO_IDS);
+
+const STRENGTH: Record<string, number> ={ vlk: 0.78, neo: 0.62, ttn: 0.55, bur: 0.42, leg: 0.74, sgn: 0.6, fnt: 0.5, rkt: 0.46 };
 
 /* ---------- players ---------- */
 const FIRST = ['Артём', 'Илья', 'Максим', 'Даниил', 'Кирилл', 'Никита', 'Егор', 'Тимур', 'Марк', 'Роман', 'Лев', 'Глеб', 'Арсений', 'Вадим', 'Олег', 'Денис', 'Руслан', 'Павел', 'Семён', 'Фёдор', 'Ян', 'Савва', 'Дамир', 'Платон'];
@@ -82,6 +91,7 @@ function buildPlayers(): Player[] {
         followers: role === 'media' ? `${(0.3 + r() * 4).toFixed(1)}M` : `${Math.floor(40 + r() * 400)}K`,
         fantasyPrice: price,
         bio: pick(r, BIOS),
+        ...(PLAYER_PHOTOS.has(`${t.id}-${i + 1}`) ? { photoUrl: `/img/players/${t.id}-${i + 1}.webp` } : {}),
       });
     }
   }
@@ -290,6 +300,7 @@ export function buildWorld(phase: DemoPhase, now = new Date()): World {
     { id: 'ball', title: 'Мяч с автографами', subtitle: 'Подписи всех капитанов сезона', category: 'merch', price: 9500, stock: 3, perUserLimit: 1, delivery: 'pickup', art: { kind: 'ball', color: '#ff6a1f' } },
     { id: 'code', title: 'Стикерпак и обои', subtitle: 'Цифровой набор болельщика', category: 'digital', price: 300, stock: 9999, perUserLimit: 1, delivery: 'digital', art: { kind: 'code', color: '#2fe08a' } },
   ];
+  store.forEach((it) => (it.imageUrl = `/img/store/${it.id}.webp`));
 
   const giveaway: Giveaway = {
     id: 'car-s01',
