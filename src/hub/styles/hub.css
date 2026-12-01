@@ -335,3 +335,9 @@ textarea.input { height: auto; min-height: 96px; padding: 12px 14px; resize: ver
   .demobar .btn { height: 28px; padding: 0 10px; font-size: 9.5px; flex: none; }
   .demobar .seg { flex: none; }
 }
+
+/* photo-sphere-viewer in hub colours */
+.psv-container { background: #08080a !important; }
+.psv-loader-container { background: transparent !important; }
+.psv-loader { color: var(--accent) !important; background: rgba(23, 23, 26, 0.9) !important; font-family: var(--mono); font-size: 11px; letter-spacing: 0.1em; }
+.psv-navbar { background: rgba(10, 10, 11, 0.75) !important; backdrop-filter: blur(10px); }

@@ -249,7 +249,7 @@ export function Bars({ data, height = 150, unit = '', color = 'var(--accent)' }:
             onMouseEnter={() => setHover(i)} onMouseLeave={() => setHover(null)} onFocus={() => setHover(i)} onBlur={() => setHover(null)} tabIndex={0}
             aria-label={`${d.label}: ${d.value}${unit}`}>
             <div style={{
-              width: '100%', height: `${Math.max(2, (d.value / max) * 100)}%`, background: color,
+              width: '100%', maxWidth: 56, margin: '0 auto', height: `${Math.max(2, (d.value / max) * 100)}%`, background: color,
               borderRadius: '4px 4px 0 0', opacity: hover === null || hover === i ? 1 : 0.45, transition: 'opacity .2s, height .6s var(--ease)',
             }} />
             {hover === i && (
