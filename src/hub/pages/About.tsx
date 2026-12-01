@@ -19,18 +19,25 @@ function Stadium() {
 
   useEffect(() => {
     if (!ref.current) return;
-    const v = new Viewer({
-      container: ref.current,
-      panorama: '/stadium/pano-placeholder.jpg',
-      navbar: ['zoom', 'fullscreen'],
-      defaultZoomLvl: 30,
-      touchmoveTwoFingers: true,
-      mousewheelCtrlKey: true,
-    });
-    viewer.current = v;
+    // Created on the next tick: React StrictMode mounts twice in dev, and an
+    // immediately destroyed viewer aborts the shared image request.
+    let v: Viewer | null = null;
+    const t = setTimeout(() => {
+      if (!ref.current) return;
+      v = new Viewer({
+        container: ref.current,
+        panorama: '/stadium/pano-placeholder.jpg',
+        navbar: ['zoom', 'fullscreen'],
+        defaultZoomLvl: 30,
+        touchmoveTwoFingers: true,
+        mousewheelCtrlKey: true,
+      });
+      viewer.current = v;
+    }, 0);
     return () => {
+      clearTimeout(t);
       viewer.current = null;
-      v.destroy();
+      v?.destroy();
     };
   }, []);
 
