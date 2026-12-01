@@ -8,6 +8,7 @@ import {
   type DocumentData, type QuerySnapshot,
 } from 'firebase/firestore';
 import { getFunctions, httpsCallable } from 'firebase/functions';
+import { getDownloadURL, getStorage, ref as sref, uploadString } from 'firebase/storage';
 import { HubError, type HubAdapter, type HubState, type World } from './adapter';
 import type {
   FanRow, FantasyRound, FantasyTeam, Giveaway, HubEvent, LedgerEntry, Match, Order, PickemEntry, PickemStage,
@@ -26,6 +27,7 @@ export function createFirebaseAdapter(): HubAdapter {
   });
   const auth = getAuth(app);
   const db = getFirestore(app);
+  const storage = getStorage(app);
   const fns = getFunctions(app, import.meta.env.VITE_FIREBASE_REGION || 'europe-west1');
   const call = <I, O = unknown>(name: string) => async (data: I) => {
     try { return (await httpsCallable<I, O>(fns, name)(data)).data; }
@@ -91,7 +93,17 @@ export function createFirebaseAdapter(): HubAdapter {
     subscribe(cb) { listeners.add(cb); cb({ ...s }); return () => listeners.delete(cb); },
     async signIn() { await signInWithPopup(auth, new GoogleAuthProvider()); },
     async signOut() { await signOut(auth); },
-    async updateProfile(patch) { await updateDoc(doc(db, 'users', uid()), patch); },
+    async updateProfile(patch) {
+      const id = uid();
+      const p = { ...patch };
+      // Avatars arrive as data URLs from the cropper: store the file, keep only its URL.
+      if (p.avatarUrl?.startsWith('data:')) {
+        const r = sref(storage, `avatars/${id}/avatar.jpg`);
+        await uploadString(r, p.avatarUrl, 'data_url', { contentType: 'image/jpeg' });
+        p.avatarUrl = await getDownloadURL(r);
+      }
+      await updateDoc(doc(db, 'users', id), p);
+    },
     async setNickname(nickname) { await call<{ nickname: string }>('setNickname')({ nickname }); },
     async savePicks(stageId, picks) {
       const id = uid();
