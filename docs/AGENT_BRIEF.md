@@ -128,3 +128,34 @@
     - «История монет»: список `state.ledger` (дата `fmtDayTime`, `title`, сумма зелёным `+N` или обычным `−N`);
     - «Мои заказы» из `state.orders`, со статусами как в задаче `hub-store`;
     - «Ачивки»: бейджи из `state.user.badges`, например `early` → «Ранний болельщик». Плюс неактивные будущие: «Первый прогноз», «Идеальная группа», «Был на арене».
+
+---
+
+## Задача `hub-about` — файл: `About.tsx`
+
+**About** (`/about`) — всё об ивенте.
+- `PageHead`: kicker `w.event.season`, title «Об игре», текст про медиа-баскетбол.
+- **360° стадиона** — первая большая карточка (`card card--flush`, высота `min(70vh, 640px)`):
+  - библиотека `@photo-sphere-viewer/core` (уже установлена). Импорт: `import { Viewer } from '@photo-sphere-viewer/core'; import '@photo-sphere-viewer/core/index.css';`;
+  - создавай `new Viewer({ container: ref.current, panorama: '/stadium/pano-placeholder.jpg', navbar: ['zoom', 'fullscreen'], defaultZoomLvl: 30, touchmoveTwoFingers: true, mousewheelCtrlKey: true })` в `useEffect`, в cleanup вызывай `viewer.destroy()`;
+  - сверху поверх карточки — плашка `chip` «Панорама-заглушка — заменим на 360° арены»;
+  - под вьюером ряд кнопок-зон (`btn btn--ghost btn--sm`): «Площадка» (yaw 0, pitch −0.15), «Трибуны» (yaw 1.6, pitch 0.1), «VIP-ложа» (yaw 3.1, pitch 0.05), «Вход» (yaw −1.6, pitch 0). Клик → `viewer.animate({ yaw, pitch, zoom: 40, speed: '2rpm' })`.
+- **Формат турнира**: `grid g4` плиток (`tile`): «8 команд», «2 группы», «16 матчей», «3 игровых дня». Ниже схема: две группы (команды из `w.teams` с `TeamBadge`) → «Полуфиналы A1–B2, B1–A2» → «Финал».
+- **Особенности медиа-баскетбола**: `grid g3` карточек (`card card--raised`, номер `01..06` крупно `num` + заголовок `h3` + текст `mute`). Пункты: «Звёзды против профи», «Четверти по 8 минут», «Шоу в перерывах», «Микрофоны на игроках», «Мультикамера и повторы», «Голос трибун» (болельщики голосуют за MVP в хабе).
+- **Правила игры коротко**: таблица (`table`) из 6 строк: время матча, фолы, тайм-ауты, овертайм, замены, состав.
+- **Как добраться**: карточка с `w.event.venue` (название, город, адрес), иконка `I.pin`, кнопка «Открыть в картах» (`href="https://yandex.ru/maps/?text=" + encodeURIComponent(address)`, `target="_blank" rel="noopener"`).
+- **Расписание**: список игровых дней (уникальные `fmtDay(m.startsAt)` из `w.matches`) и число матчей в каждом. Ссылка «Всё расписание» → `/matches`.
+
+---
+
+## Задача `hub-seed` — файл: `scripts/seed-firestore.mjs` (новый)
+
+Node-скрипт, который заливает демо-мир в Firestore для первого запуска Firebase-режима.
+- Запуск: `node scripts/seed-firestore.mjs --phase pre` (переменная `GOOGLE_APPLICATION_CREDENTIALS` указывает на ключ сервисного аккаунта).
+- Использует `firebase-admin` (**не добавляй** в корневой package.json — пользователь поставит сам; в начале файла комментарий `// npm i -D firebase-admin`).
+- Данные берёт из `src/hub/api/demo-data.ts`: импортируй через `tsx` или скомпилируй через `esbuild` (`npx esbuild src/hub/api/demo-data.ts --bundle --format=esm --platform=node --outfile=.seed/demo-data.mjs`, затем `await import`). Используй вариант с esbuild через `child_process.execSync`.
+- Пишет коллекции из `docs/HUB_SPEC.md` §11 для `eventId = 'wms-basketball-s01'`: `events/{id}`, `teams`, `players`, `matches`, `matchStats` (id = `${matchId}_${playerId}`), `fantasyRounds`, `pickemStages`, `storeItems` (+ `active: true`, `sold: 0`), `giveaways`. Каждому документу (кроме `events` и `storeItems`) добавляй `eventId`.
+- **Даты** (`startsAt`, `locksAt`, `opensAt`, `closesAt`, `drawAt`) превращай в `Timestamp.fromDate(new Date(iso))`: на них опираются правила безопасности.
+- Пишет пачками `db.batch()` не больше 400 операций, логирует количество по коллекциям.
+- Флаг `--dry` печатает, что было бы записано, без записи.
+- Не трогает `users`, `ledger`, `orders`.
