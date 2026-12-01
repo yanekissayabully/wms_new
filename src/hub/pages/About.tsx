@@ -13,10 +13,33 @@ const ZONES: { label: string; yaw: number; pitch: number }[] = [
   { label: 'Вход', yaw: -1.6, pitch: 0 },
 ];
 
+/** A panorama link is either an equirectangular image (our viewer) or a hosted 360 tour page (iframe). */
+const isImage = (url?: string) => !url || /\.(jpe?g|png|webp|avif)(\?|#|$)/i.test(url) || url.startsWith('data:image');
+
 function Stadium() {
+  const panoramaUrl = useWorld().event.panoramaUrl;
+  return isImage(panoramaUrl) ? <SphereViewer panoramaUrl={panoramaUrl} /> : <TourFrame url={panoramaUrl!} />;
+}
+
+function TourFrame({ url }: { url: string }) {
+  const host = (() => { try { return new URL(url).hostname; } catch { return url; } })();
+  return (
+    <section className="card card--flush" aria-label="360° тур по арене">
+      <div style={{ position: 'relative', height: 'min(74vh, 680px)', background: '#08080a' }}>
+        <iframe src={url} title="360° тур по арене" allow="fullscreen; xr-spatial-tracking; gyroscope; accelerometer" allowFullScreen
+          loading="lazy" style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', border: 0 }} />
+      </div>
+      <div className="row wrap" style={{ padding: 14, gap: 10, justifyContent: 'space-between' }}>
+        <span className="mute" style={{ fontSize: 13 }}>Тянуть — осмотреться, колесо — приблизить. Панорама: {host}</span>
+        <a className="btn btn--ghost btn--sm" href={url} target="_blank" rel="noopener noreferrer"><I.external width={14} />Открыть на весь экран</a>
+      </div>
+    </section>
+  );
+}
+
+function SphereViewer({ panoramaUrl }: { panoramaUrl?: string }) {
   const ref = useRef<HTMLDivElement>(null);
   const viewer = useRef<Viewer | null>(null);
-  const panoramaUrl = useWorld().event.panoramaUrl;
 
   useEffect(() => {
     if (!ref.current) return;
@@ -54,9 +77,11 @@ function Stadium() {
     <section className="card card--flush" aria-label="Панорама арены">
       <div style={{ position: 'relative', height: 'min(70vh, 640px)' }}>
         <div ref={ref} style={{ position: 'absolute', inset: 0 }} />
-        <span className="chip" style={{ position: 'absolute', top: 14, left: 14, zIndex: 2 }}>
-          Панорама-заглушка — заменим на 360° арены
-        </span>
+        {!panoramaUrl && (
+          <span className="chip" style={{ position: 'absolute', top: 14, left: 14, zIndex: 2 }}>
+            Панорама-заглушка — заменим на 360° арены
+          </span>
+        )}
       </div>
       <div className="row wrap" style={{ padding: 14, gap: 8 }}>
         {ZONES.map((z) => (

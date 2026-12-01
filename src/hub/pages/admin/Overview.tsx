@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useHub, useWorld } from '../../api/hub';
 import type { HubEvent } from '../../api/types';
-import { AdminSection, DateTimeField, FormGrid, ImageField, NumberField, TextField, useAdmin } from '../../ui/admin';
+import { AdminSection, DateTimeField, FormGrid, NumberField, TextField, useAdmin } from '../../ui/admin';
 import { fmtInt } from '../../ui/kit';
 
 export default function Overview() {
@@ -39,8 +39,9 @@ export default function Overview() {
             onChange={(advancePerGroup) => setEv({ ...ev, format: { ...ev.format, advancePerGroup } })} />
           <TextField label="Группы (через запятую)" value={ev.format.groups.join(', ')}
             onChange={(v) => setEv({ ...ev, format: { ...ev.format, groups: v.split(',').map((x) => x.trim()).filter(Boolean) } })} />
-          <ImageField label="Панорама 360° (equirectangular, 2:1)" aspect="2 / 1" maxSide={8192} value={ev.panoramaUrl}
-            onChange={(panoramaUrl) => setEv({ ...ev, panoramaUrl })} hint="Лучше ссылкой: большие файлы не поместятся в хранилище браузера." />
+          <TextField label="Панорама 360°" wide value={ev.panoramaUrl} placeholder="https://… тур или /img/venue/pano.jpg"
+            onChange={(v) => setEv({ ...ev, panoramaUrl: v.trim() || undefined })}
+            hint="Ссылка на готовый 360-тур (встроится как есть) или на equirectangular-картинку 2:1 (откроется в нашем вьюере)." />
         </FormGrid>
         <div className="row" style={{ justifyContent: 'flex-end', marginTop: 16 }}>
           <button className="btn btn--primary" disabled={busy} onClick={() => save('event', ev, 'Ивент сохранён')}>Сохранить ивент</button>

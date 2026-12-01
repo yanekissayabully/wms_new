@@ -233,8 +233,9 @@ export function buildWorld(phase: DemoPhase, now = new Date()): World {
   const event: HubEvent = {
     id: 'wms-basketball-s01', name: 'WMS Basketball', season: 'Сезон 01', sport: 'basketball',
     startsAt: matches[0].startsAt, endsAt: final.startsAt,
-    venue: { name: 'Арена (уточняется)', city: 'Москва', address: 'Адрес будет объявлен' },
+    venue: { name: 'Дворец спорта им. Балуана Шолака', city: 'Алматы', address: 'проспект Абая, 44' },
     format: { groups: ['A', 'B'], advancePerGroup: 2 },
+    panoramaUrl: 'https://360almaty.kz/01_sport_culture/#node198',
   };
 
   const rounds: FantasyRound[] = [1, 2, 3, 4, 5].map((n) => {
