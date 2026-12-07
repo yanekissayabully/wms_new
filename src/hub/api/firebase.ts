@@ -11,6 +11,7 @@ import {
 import { getFunctions, httpsCallable } from 'firebase/functions';
 import { getDownloadURL, getStorage, ref as sref, uploadString } from 'firebase/storage';
 import { HubError, type AdminCol, type AdminOrder, type HubAdapter, type HubState, type World } from './adapter';
+import { buildWorld } from './demo-data';
 import { fantasyTeamPoints, scorePickem, validateFantasyTeam } from './scoring';
 import {
   FANTASY,
@@ -21,6 +22,10 @@ import {
 
 const EVENT_ID = import.meta.env.VITE_WMS_EVENT_ID || 'wms-basketball-s01';
 const USE_FUNCTIONS = import.meta.env.VITE_FIREBASE_FUNCTIONS === 'true';
+const ADMIN_EMAILS = new Set([
+  'aripov.cr7@gmail.com',
+  ...String(import.meta.env.VITE_ADMIN_EMAILS || '').split(',').map((x) => x.trim().toLowerCase()).filter(Boolean),
+]);
 const NICK_RE = /^[a-zA-Zа-яА-ЯёЁ0-9_.-]{3,20}$/;
 const NICK_COOLDOWN_MS = 30 * 24 * 60 * 60 * 1000;
 const DATE_KEYS = new Set(['startsAt', 'endsAt', 'locksAt', 'opensAt', 'closesAt', 'drawAt', 'createdAt', 'updatedAt', 'nickChangedAt', 'publishedAt']);
@@ -64,16 +69,64 @@ export function createFirebaseAdapter(): HubAdapter {
   const listeners = new Set<(s: HubState) => void>();
   const s: HubState = { ready: false, world: null, user: null, ledger: [], picks: {}, fantasy: null, orders: [], giveawayEntered: false, sold: {} };
   const parts: Partial<World> = {};
+  let eventExists: boolean | null = null;
+  let fallbackWorld: World | null = null;
+  let seeding = false;
+  const getFallback = () => (fallbackWorld ??= buildWorld('groups'));
+
+  async function autoSeedIfEmpty() {
+    if (seeding || eventExists !== false || !isClaimAdmin) return;
+    seeding = true;
+    try {
+      const w = buildWorld('groups');
+      const entries: [string, string, Record<string, unknown>][] = [
+        ['events', w.event.id, { ...w.event, status: 'scheduled' }],
+        ...w.teams.map((t): [string, string, Record<string, unknown>] => ['teams', t.id, { ...t, eventId: EVENT_ID }]),
+        ...w.players.map((p): [string, string, Record<string, unknown>] => ['players', p.id, { ...p, eventId: EVENT_ID }]),
+        ...w.matches.map((m): [string, string, Record<string, unknown>] => ['matches', m.id, { ...m, eventId: EVENT_ID }]),
+        ...w.stats.map((st): [string, string, Record<string, unknown>] => ['matchStats', `${st.matchId}_${st.playerId}`, { ...st, eventId: EVENT_ID }]),
+        ...w.rounds.map((r): [string, string, Record<string, unknown>] => ['fantasyRounds', r.id, { ...r, eventId: EVENT_ID }]),
+        ...w.pickem.map((p): [string, string, Record<string, unknown>] => ['pickemStages', p.id, { ...p, eventId: EVENT_ID }]),
+        ...w.store.map((i): [string, string, Record<string, unknown>] => ['storeItems', i.id, { ...i, active: true, sold: 0 }]),
+        ['giveaways', w.giveaway.id, { ...w.giveaway, eventId: EVENT_ID }],
+        ...w.news.map((n): [string, string, Record<string, unknown>] => ['news', n.id, { ...n, eventId: EVENT_ID }]),
+      ];
+      for (let i = 0; i < entries.length; i += 400) {
+        const batch = writeBatch(db);
+        for (const [col, id, data] of entries.slice(i, i + 400)) {
+          batch.set(doc(db, col, id), toFs(data) as DocumentData);
+        }
+        await batch.commit();
+      }
+    } catch (e) {
+      console.error('autoSeedIfEmpty failed', e);
+    } finally {
+      seeding = false;
+    }
+  }
+
   const emit = () => {
     const keys: (keyof World)[] = ['event', 'teams', 'players', 'matches', 'stats', 'rounds', 'pickem', 'store', 'giveaway', 'fans', 'news'];
-    if (keys.every((k) => parts[k] !== undefined)) { s.world = { ...(parts as World) }; s.ready = true; }
+    if (eventExists === false) {
+      const fb = getFallback();
+      s.world = { ...fb, fans: parts.fans?.length ? parts.fans : fb.fans };
+      s.ready = true;
+      void autoSeedIfEmpty();
+    } else if (keys.every((k) => parts[k] !== undefined)) {
+      s.world = { ...(parts as World) };
+      s.ready = true;
+    }
     listeners.forEach((l) => l({ ...s }));
   };
   const list = <T,>(snap: QuerySnapshot<DocumentData>) => snap.docs.map((d) => fromFs({ id: d.id, ...d.data() }) as T);
   const byEvent = (name: string) => query(collection(db, name), where('eventId', '==', EVENT_ID));
 
   // Public collections
-  onSnapshot(doc(db, 'events', EVENT_ID), (d) => { parts.event = fromFs({ id: d.id, ...d.data() }) as HubEvent; emit(); });
+  onSnapshot(doc(db, 'events', EVENT_ID), (d) => {
+    eventExists = d.exists();
+    parts.event = d.exists() ? (fromFs({ id: d.id, ...d.data() }) as HubEvent) : undefined;
+    emit();
+  });
   onSnapshot(byEvent('teams'), (q) => { parts.teams = list<Team>(q); emit(); });
   onSnapshot(byEvent('players'), (q) => { parts.players = list<Player>(q); emit(); });
   onSnapshot(byEvent('matches'), (q) => { parts.matches = list<Match>(q); emit(); });
@@ -163,9 +216,15 @@ export function createFirebaseAdapter(): HubAdapter {
     s.user = null; s.ledger = []; s.picks = {}; s.fantasy = null; s.orders = []; s.giveawayEntered = false;
     if (!fu) { emit(); return; }
     const uid = fu.uid;
+    const isAdminEmail = Boolean(fu.email && ADMIN_EMAILS.has(fu.email.toLowerCase()));
+    if (isAdminEmail) {
+      isClaimAdmin = true;
+      void autoSeedIfEmpty();
+    }
     fu.getIdTokenResult().then((tok) => {
       if (activeUid !== uid) return;
-      isClaimAdmin = tok.claims.admin === true;
+      isClaimAdmin = tok.claims.admin === true || isAdminEmail;
+      if (isClaimAdmin) void autoSeedIfEmpty();
       if (isClaimAdmin && s.user && s.user.role !== 'admin') {
         s.user = { ...s.user, role: 'admin' };
         emit();
