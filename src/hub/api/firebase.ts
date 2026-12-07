@@ -2,7 +2,7 @@
 // Works out-of-the-box on the FREE Firebase Spark plan (Auth + Firestore only).
 // Set VITE_FIREBASE_FUNCTIONS=true on Blaze plan to route writes through Cloud Functions.
 import { initializeApp } from 'firebase/app';
-import { GoogleAuthProvider, getAuth, onAuthStateChanged, signInWithPopup, signInWithRedirect, signOut, type User } from 'firebase/auth';
+import { GoogleAuthProvider, getAuth, getRedirectResult, onAuthStateChanged, signInWithPopup, signOut, type User } from 'firebase/auth';
 import {
   Timestamp, collection, deleteDoc, doc, getDoc, getDocs, getFirestore, increment, limit, onSnapshot, orderBy, query,
   runTransaction, serverTimestamp, setDoc, updateDoc, where, writeBatch,
@@ -164,24 +164,58 @@ export function createFirebaseAdapter(): HubAdapter {
 
   // Auto-create user doc on first sign-in when running on free Firebase Spark (no Cloud Functions).
   let creatingUid: string | null = null;
+  function buildDefaultProfile(fu: User, admin: boolean): UserProfile {
+    const baseRaw = (fu.displayName || '').replace(/[^a-zA-Zа-яА-ЯёЁ0-9_.-]/g, '').slice(0, 12);
+    const suffix = fu.uid.slice(0, 4).toLowerCase();
+    const nickname = (baseRaw.length >= 3 ? `${baseRaw}_${suffix}` : `fan_${fu.uid.slice(0, 6).toLowerCase()}`).slice(0, 20);
+    return {
+      uid: fu.uid,
+      nickname,
+      avatarUrl: fu.photoURL || '',
+      bio: '',
+      coins: 500,
+      badges: ['early'],
+      role: admin ? 'admin' : 'user',
+      createdAt: new Date().toISOString(),
+    };
+  }
+
   async function ensureUserDoc(fu: User) {
     if (creatingUid === fu.uid) return;
     creatingUid = fu.uid;
+    const def = buildDefaultProfile(fu, false);
+    const nickLower = def.nickname.toLowerCase();
     try {
-      const baseRaw = (fu.displayName || '').replace(/[^a-zA-Zа-яА-ЯёЁ0-9_.-]/g, '').slice(0, 12);
-      const suffix = fu.uid.slice(0, 4).toLowerCase();
-      const nick = (baseRaw.length >= 3 ? `${baseRaw}_${suffix}` : `fan_${fu.uid.slice(0, 6).toLowerCase()}`).slice(0, 20);
-      const nickLower = nick.toLowerCase();
-      await runTransaction(db, async (tx) => {
-        const uRef = doc(db, 'users', fu.uid);
-        if ((await tx.get(uRef)).exists()) return;
-        const nRef = doc(db, 'nicknames', nickLower);
-        const nickTaken = (await tx.get(nRef)).exists();
-        const finalNick = nickTaken ? `fan_${fu.uid.slice(0, 8).toLowerCase()}` : nick;
-        const finalLower = finalNick.toLowerCase();
-        tx.set(uRef, {
-          nickname: finalNick,
-          nickLower: finalLower,
+      const uRef = doc(db, 'users', fu.uid);
+      const existing = await getDoc(uRef);
+      if (existing.exists()) return;
+      const batch = writeBatch(db);
+      batch.set(uRef, {
+        nickname: def.nickname,
+        nickLower,
+        avatarUrl: def.avatarUrl || '',
+        bio: '',
+        coins: 500,
+        badges: ['early'],
+        role: 'user',
+        stats: { pickem: 0, fantasy: 0, total: 0 },
+        createdAt: serverTimestamp(),
+      });
+      batch.set(doc(db, 'nicknames', nickLower), { uid: fu.uid, createdAt: serverTimestamp() });
+      batch.set(doc(db, 'ledger', `signup_${fu.uid}`), {
+        uid: fu.uid,
+        amount: 500,
+        type: 'signup',
+        title: 'Бонус за регистрацию',
+        createdAt: serverTimestamp(),
+      });
+      await batch.commit();
+    } catch (e) {
+      console.error('ensureUserDoc batch failed, falling back to user doc only:', e);
+      try {
+        await setDoc(doc(db, 'users', fu.uid), {
+          nickname: `fan_${fu.uid.slice(0, 8).toLowerCase()}`,
+          nickLower: `fan_${fu.uid.slice(0, 8).toLowerCase()}`,
           avatarUrl: fu.photoURL || '',
           bio: '',
           coins: 500,
@@ -190,21 +224,16 @@ export function createFirebaseAdapter(): HubAdapter {
           stats: { pickem: 0, fantasy: 0, total: 0 },
           createdAt: serverTimestamp(),
         });
-        if (!nickTaken) tx.set(nRef, { uid: fu.uid, createdAt: serverTimestamp() });
-        tx.set(doc(db, 'ledger', `signup_${fu.uid}`), {
-          uid: fu.uid,
-          amount: 500,
-          type: 'signup',
-          title: 'Бонус за регистрацию',
-          createdAt: serverTimestamp(),
-        });
-      });
-    } catch (e) {
-      console.error('ensureUserDoc failed', e);
+      } catch (e2) {
+        console.error('ensureUserDoc fallback failed:', e2);
+      }
     } finally {
       if (creatingUid === fu.uid) creatingUid = null;
     }
   }
+
+  // Drain any pending redirect result
+  getRedirectResult(auth).catch((e) => console.error('getRedirectResult error:', e));
 
   // The signed-in user's own documents
   let offUser: (() => void)[] = [];
@@ -221,6 +250,10 @@ export function createFirebaseAdapter(): HubAdapter {
       isClaimAdmin = true;
       void autoSeedIfEmpty();
     }
+    // Show signed-in state immediately while Firestore profile loads or initializes
+    s.user = buildDefaultProfile(fu, isAdminEmail);
+    emit();
+    if (!USE_FUNCTIONS) void ensureUserDoc(fu);
     fu.getIdTokenResult().then((tok) => {
       if (activeUid !== uid) return;
       isClaimAdmin = tok.claims.admin === true || isAdminEmail;
@@ -233,8 +266,6 @@ export function createFirebaseAdapter(): HubAdapter {
     offUser.push(
       onSnapshot(doc(db, 'users', uid), (d) => {
         if (!d.exists()) {
-          s.user = null;
-          emit();
           if (!USE_FUNCTIONS) void ensureUserDoc(fu);
           return;
         }
@@ -242,7 +273,7 @@ export function createFirebaseAdapter(): HubAdapter {
         if (isClaimAdmin) profile.role = 'admin';
         s.user = profile;
         emit();
-      }),
+      }, (err) => console.error('users snapshot error:', err)),
       onSnapshot(query(collection(db, 'ledger'), where('uid', '==', uid), orderBy('createdAt', 'desc'), limit(100)), (q) => { s.ledger = list<LedgerEntry>(q); emit(); }),
       onSnapshot(query(collection(db, 'pickemEntries'), where('uid', '==', uid)), (q) => {
         s.picks = Object.fromEntries(list<PickemEntry>(q).map((e) => [e.stageId, e])); emit();
@@ -260,15 +291,21 @@ export function createFirebaseAdapter(): HubAdapter {
     subscribe(cb) { listeners.add(cb); cb({ ...s }); return () => listeners.delete(cb); },
     async signIn() {
       const provider = new GoogleAuthProvider();
+      provider.setCustomParameters({ prompt: 'select_account' });
       try {
         await signInWithPopup(auth, provider);
       } catch (e) {
         const code = (e as { code?: string })?.code;
-        if (code === 'auth/popup-blocked' || code === 'auth/operation-not-supported-in-this-environment') {
-          await signInWithRedirect(auth, provider);
-          return;
+        if (code === 'auth/popup-blocked') {
+          throw new HubError('Браузер заблокировал окно Google — разреши всплывающие окна в адресной строке и нажми «Войти» ещё раз');
         }
-        throw e;
+        if (code === 'auth/unauthorized-domain') {
+          throw new HubError(`Домен ${window.location.hostname} не добавлен в Firebase Authorized domains`);
+        }
+        if (code === 'auth/popup-closed-by-user') {
+          throw new HubError('Окно входа закрыто');
+        }
+        throw new HubError((e as Error).message || 'Ошибка входа через Google');
       }
     },
     async signOut() { await signOut(auth); },
