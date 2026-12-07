@@ -1,5 +1,6 @@
+import { Suspense, lazy, useState } from 'react';
 import { Link, useParams } from 'react-router';
-import { useWorld } from '../api/hub';
+import { useHub, useWorld } from '../api/hub';
 import { statPoints } from '../api/scoring';
 import type { Match, Team } from '../api/types';
 import { I } from '../ui/icons';
@@ -7,6 +8,8 @@ import {
   Countdown, Empty, PlayerAvatar, TeamBadge, TeamName, fmt1, fmtDayTime, fmtTime,
 } from '../ui/kit';
 import { StatusChip, stageText } from '../ui/match';
+
+const LiveArena3D = lazy(() => import('../ui/LiveArena3D'));
 
 function ScoreSide({ team, id }: { team?: Team; id?: string | null }) {
   const inner = (
@@ -178,8 +181,10 @@ function TeamCompare({ homeId, awayId }: { homeId?: string | null; awayId?: stri
 
 export default function MatchDetail() {
   const { id } = useParams();
+  const { state } = useHub();
   const w = useWorld();
   const m = w.matches.find((x) => x.id === id);
+  const [arenaOpen, setArenaOpen] = useState<boolean | null>(null);
 
   if (!m) {
     return (
@@ -196,12 +201,29 @@ export default function MatchDetail() {
   const a = w.team(m.awayId);
   const anyStats = w.stats.some((s) => s.matchId === m.id);
   const quarters = m.score?.quarters ?? [];
+  const showArena = arenaOpen ?? m.status === 'live';
 
   return (
     <>
-      <Link to="/matches" className="card__more" style={{ justifySelf: 'start' }}>
-        <I.back width={14} /> Все матчи
-      </Link>
+      <div className="row row--between wrap" style={{ gap: 10 }}>
+        <Link to="/matches" className="card__more">
+          <I.back width={14} /> Все матчи
+        </Link>
+        <button
+          type="button"
+          className={`btn btn--sm ${showArena ? 'btn--ghost' : 'btn--primary'}`}
+          onClick={() => setArenaOpen(!showArena)}
+        >
+          <I.play width={13} />
+          {showArena ? 'Скрыть 3D-трибуну' : 'Смотреть на 3D-трибуне'}
+        </button>
+      </div>
+
+      {showArena && (
+        <Suspense fallback={<div className="card" style={{ minHeight: 380, display: 'grid', placeItems: 'center' }}><span className="label">Загрузка 3D-арены…</span></div>}>
+          <LiveArena3D match={m} home={h} away={a} fans={w.fans} me={state.user} />
+        </Suspense>
+      )}
 
       <section
         className="card rise"

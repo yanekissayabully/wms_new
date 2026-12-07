@@ -5,6 +5,7 @@ import { useHub, useWorld } from '../api/hub';
 import type { OrderStatus } from '../api/types';
 import { I } from '../ui/icons';
 import { Coins, PageHead, SignInCard, TeamBadge, UserAvatar, fmtDayTime, fmtInt, toast, useAction } from '../ui/kit';
+import { HoloCard, loadCards } from '../ui/HoloCard';
 
 const ORDER_STATUS: Record<OrderStatus, { label: string; cls: string }> = {
   new: { label: 'Новый', cls: 'chip--accent' },
@@ -81,6 +82,7 @@ export default function Profile() {
 
   const earned = state.ledger.filter((e) => e.amount > 0).reduce((a, e) => a + e.amount, 0);
   const spent = state.ledger.filter((e) => e.amount < 0).reduce((a, e) => a - e.amount, 0);
+  const myCards = loadCards();
   const profileDone = !!u.avatarUrl && !!u.bio.trim();
   const myBadges = u.badges.map((b) => BADGE_LABEL[b] ?? b);
   const futureBadges = FUTURE_BADGES.filter((b) => !myBadges.includes(b));
@@ -254,6 +256,23 @@ export default function Profile() {
                       </span>
                     </div>
                   );
+                })}
+              </div>
+            )}
+          </section>
+
+          <section className="card">
+            <div className="card__head">
+              <h2 className="h3">Коллекция 3D-карточек · {myCards.length}</h2>
+              <Link to="/store" className="card__more">Открыть паки <I.arrow width={14} /></Link>
+            </div>
+            {myCards.length === 0 ? (
+              <p className="mute">Карточек пока нет — откройте бесплатный стартовый пак в магазине.</p>
+            ) : (
+              <div className="grid g3" style={{ gap: 10 }}>
+                {myCards.slice(0, 6).map((c) => {
+                  const p = w.player(c.playerId);
+                  return p ? <HoloCard key={c.uid} player={p} team={w.team(p.teamId)} rarity={c.rarity} compact /> : null;
                 })}
               </div>
             )}

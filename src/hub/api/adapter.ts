@@ -1,5 +1,5 @@
 import type {
-  FanRow, FantasyRound, FantasyTeam, Giveaway, HubEvent, LedgerEntry, Match, Order, PickemEntry, PickemStage,
+  FanRow, FantasyRound, FantasyTeam, Giveaway, HubEvent, LedgerEntry, Match, NewsItem, Order, PickemEntry, PickemStage,
   Player, StatLine, StoreItem, Team, UserProfile, ID,
 } from './types';
 import type { DemoPhase } from './demo-data';
@@ -15,6 +15,8 @@ export interface World {
   store: StoreItem[];
   giveaway: Giveaway;
   fans: FanRow[];
+  /** Editorial news. Match recaps are derived from results in api/news.ts. */
+  news: NewsItem[];
 }
 
 export interface HubState {
@@ -34,7 +36,7 @@ export interface HubState {
 export interface Delivery { name: string; phone: string; address?: string }
 
 /** Editable collections of the world, as the admin panel sees them. */
-export type AdminCol = 'event' | 'teams' | 'players' | 'matches' | 'stats' | 'rounds' | 'pickem' | 'store' | 'giveaway';
+export type AdminCol = 'event' | 'teams' | 'players' | 'matches' | 'stats' | 'rounds' | 'pickem' | 'store' | 'giveaway' | 'news';
 export type AdminOrder = Order & { uid?: string; nickname?: string };
 
 export interface AdminApi {

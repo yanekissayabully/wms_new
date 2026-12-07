@@ -1,4 +1,4 @@
-// Drop generated photos into public/img/{teams,players,store,giveaway,venue}/ as .jpg/.png,
+// Drop generated photos into public/img/{teams,players,store,giveaway,banners,venue}/ as .jpg/.png,
 // then run `npm run images`:
 //   - converts each to a right-sized WebP next to it (alpha kept for PNG logos),
 //   - moves the original into _source/img/... (kept, but not shipped or committed),
@@ -17,6 +17,7 @@ const RULES = {
   players: () => ({ width: 1000, q: 82 }),
   store: () => ({ width: 1200, q: 82 }),
   giveaway: () => ({ width: 1920, q: 82 }),
+  banners: () => ({ width: 1920, q: 78 }),
   venue: () => ({ width: 4096, q: 85 }),
 };
 

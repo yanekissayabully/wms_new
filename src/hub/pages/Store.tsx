@@ -5,6 +5,7 @@ import { I } from '../ui/icons';
 import {
   Coins, Empty, Modal, PageHead, Seg, SignInButton, fmtDayTime, fmtInt, useAction,
 } from '../ui/kit';
+import { PackShopSection } from '../ui/HoloCard';
 
 type Category = 'all' | StoreItem['category'];
 
@@ -240,6 +241,8 @@ export default function Store() {
           </div>
         ) : undefined}
       />
+
+      <PackShopSection players={w.players} teams={w.teams} />
 
       <Seg value={cat} onChange={setCat} items={CATEGORIES} />
 

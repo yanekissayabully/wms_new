@@ -9,7 +9,7 @@ const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const OUT_DIR = resolve(ROOT, '.seed');
 const EVENT_ID = 'wms-basketball-s01';
 const MAX_BATCH = 400;
-const DATE_KEYS = new Set(['startsAt', 'locksAt', 'opensAt', 'closesAt', 'drawAt']);
+const DATE_KEYS = new Set(['startsAt', 'locksAt', 'opensAt', 'closesAt', 'drawAt', 'publishedAt']);
 
 function parseArgs(argv) {
   const phaseIndex = argv.indexOf('--phase');
@@ -45,6 +45,7 @@ function buildDocs(world, Timestamp) {
     pickemStages: world.pickem.map((s) => [s.id, s]),
     storeItems: world.store.map((i) => [i.id, { ...i, active: true, sold: 0 }]),
     giveaways: [[world.giveaway.id, world.giveaway]],
+    news: world.news.map((n) => [n.id, n]),
   };
   return Object.fromEntries(Object.entries(collections).map(([name, docs]) => [name,
     docs.map(([id, data]) => [id, normalize(

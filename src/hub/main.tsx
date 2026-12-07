@@ -23,6 +23,8 @@ const router = createBrowserRouter([
     element: <Boot><Layout /></Boot>,
     children: [
       { index: true, element: page(() => import('./pages/Dashboard')) },
+      { path: 'news', element: page(() => import('./pages/News')) },
+      { path: 'news/:id', element: page(() => import('./pages/NewsDetail')) },
       { path: 'matches', element: page(() => import('./pages/Matches')) },
       { path: 'matches/:id', element: page(() => import('./pages/MatchDetail')) },
       { path: 'standings', element: page(() => import('./pages/Standings')) },
@@ -30,6 +32,8 @@ const router = createBrowserRouter([
       { path: 'teams/:id', element: page(() => import('./pages/TeamDetail')) },
       { path: 'players', element: page(() => import('./pages/Players')) },
       { path: 'players/:id', element: page(() => import('./pages/PlayerDetail')) },
+      { path: 'compare', element: page(() => import('./pages/Compare')) },
+      { path: 'buzzer', element: page(() => import('./ui/BuzzerGame3D')) },
       { path: 'pickem', element: page(() => import('./pages/Pickem')) },
       { path: 'fantasy', element: page(() => import('./pages/Fantasy')) },
       { path: 'giveaway', element: page(() => import('./pages/Giveaway')) },

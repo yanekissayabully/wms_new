@@ -225,6 +225,7 @@ export function createDemoAdapter(): HubAdapter {
             case 'rounds': upsert(w.rounds, doc as World['rounds'][number]); break;
             case 'pickem': upsert(w.pickem, doc as World['pickem'][number]); break;
             case 'store': upsert(w.store, doc as World['store'][number]); break;
+            case 'news': upsert(w.news, doc as World['news'][number]); break;
             case 'stats': {
               const s = doc as World['stats'][number];
               const i = w.stats.findIndex((x) => x.matchId === s.matchId && x.playerId === s.playerId);
@@ -248,6 +249,7 @@ export function createDemoAdapter(): HubAdapter {
           if (col === 'rounds') w.rounds = keep(w.rounds);
           if (col === 'pickem') w.pickem = keep(w.pickem);
           if (col === 'store') w.store = keep(w.store);
+          if (col === 'news') w.news = keep(w.news);
           return w;
         });
       },

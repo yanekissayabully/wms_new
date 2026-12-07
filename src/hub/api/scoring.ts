@@ -137,7 +137,7 @@ export function scorePickem(stage: PickemStage, entry: PickemEntry | undefined):
   let perfect = !!stage.results;
   for (const q of stage.questions) {
     const correct = stage.results?.[q.id];
-    const picked = entry?.picks[q.id] ?? [];
+    const picked = [...new Set(entry?.picks[q.id] ?? [])].slice(0, q.picks);
     if (!correct) { perfect = false; continue; }
     const hits = picked.filter((p) => correct.includes(p)).length;
     const points = hits * q.reward;

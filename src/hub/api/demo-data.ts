@@ -2,7 +2,7 @@
 // `phase` lets the demo show each state of the event (see DemoBar).
 import { PLAYER_PHOTOS as PHOTO_IDS } from './photos.gen.ts';
 import type {
-  FanRow, FantasyRound, Giveaway, HubEvent, Match, PickemStage, Player, Position, StatLine, StoreItem, Team,
+  FanRow, FantasyRound, Giveaway, HubEvent, Match, NewsItem, PickemStage, Player, Position, StatLine, StoreItem, Team,
 } from './types';
 
 export type DemoPhase = 'pre' | 'groups' | 'playoffs' | 'done';
@@ -122,7 +122,7 @@ function roundDays(phase: DemoPhase) {
 
 interface World {
   event: HubEvent; teams: Team[]; players: Player[]; matches: Match[]; stats: StatLine[];
-  rounds: FantasyRound[]; pickem: PickemStage[]; store: StoreItem[]; giveaway: Giveaway; fans: FanRow[];
+  rounds: FantasyRound[]; pickem: PickemStage[]; store: StoreItem[]; giveaway: Giveaway; fans: FanRow[]; news: NewsItem[];
 }
 
 function playMatch(m: Match, r: () => number, stats: StatLine[]) {
@@ -245,7 +245,7 @@ export function buildWorld(phase: DemoPhase, now = new Date()): World {
     startsAt: matches[0].startsAt, endsAt: final.startsAt,
     venue: { name: 'Дворец спорта им. Балуана Шолака', city: 'Алматы', address: 'проспект Абая, 44' },
     format: { groups: ['A', 'B'], advancePerGroup: 2 },
-    panoramaUrl: 'https://360almaty.kz/01_sport_culture/#node198',
+    panoramaUrl: '/stadium/baluan-sholak.webp',
   };
 
   const rounds: FantasyRound[] = [1, 2, 3, 4, 5].map((n) => {
@@ -332,5 +332,100 @@ export function buildWorld(phase: DemoPhase, now = new Date()): World {
     coins: 500 + Math.floor(fr() * 6000),
   }));
 
-  return { event, teams: TEAMS, players: PLAYERS, matches, stats, rounds, pickem, store, giveaway, fans };
+  return { event, teams: TEAMS, players: PLAYERS, matches, stats, rounds, pickem, store, giveaway, fans, news: buildNews(phase, now, matches, pickem) };
+}
+
+/* ---------- editorial news (match recaps are generated from results in api/news.ts) ---------- */
+function buildNews(phase: DemoPhase, now: Date, matches: Match[], pickem: PickemStage[]): NewsItem[] {
+  const first = matches.map((m) => m.startsAt).sort()[0];
+  // Pre-event announcements are dated relative to the first tip-off, so they always precede it.
+  const before = (days: number) => new Date(Math.min(Date.parse(first) - days * 86400000, now.getTime() - 3600000 * (days + 1))).toISOString();
+  const team = (id: string | null | undefined) => TEAMS.find((t) => t.id === id);
+  const news: NewsItem[] = [
+    {
+      id: 'season-start', category: 'announce', publishedAt: before(9), imageUrl: '/img/banners/arena.webp',
+      title: 'WMS Basketball стартует в Алматы: 8 команд, 2 группы, один чемпион',
+      lead: 'Медийные звёзды и экс-профи сыграют сезон во Дворце спорта имени Балуана Шолака. Рассказываем, как устроен турнир.',
+      body: 'Восемь команд разбиты на две группы по четыре. Каждая команда проводит три матча в группе, по две лучшие выходят в полуфинал.\n\nПолуфиналы играются крест-накрест: первое место группы A против второго места группы B и наоборот. Победители разыграют титул в финале, проигравшие встретятся в матче за третье место.\n\nВсе матчи можно смотреть в хабе: счёт, статистика по игрокам и MVP обновляются по ходу игры. За прогнозы и фэнтези болельщики получают WMSCoin, которые меняются на мерч, билеты и встречи с командами.',
+      link: '/about',
+    },
+    {
+      id: 'pickem-groups-open', category: 'games', publishedAt: before(8), imageUrl: '/img/banners/pickem.webp',
+      title: 'Открыт пикем группового этапа: до 750 WMC за верные прогнозы',
+      lead: 'Угадайте победителей групп, выходящих в плей-офф и аутсайдеров. Прогнозы принимаются до первого свистка.',
+      body: 'В каждой группе три вопроса: кто займёт первое место, какие две команды выйдут в плей-офф и кто окажется последним. За каждое попадание начисляются монеты, а за идеальный прогноз — бонус +100 WMC.\n\nМенять ответы можно сколько угодно раз, пока не начался первый матч группового этапа. После старта прогнозы замораживаются.',
+      link: '/pickem',
+    },
+    {
+      id: 'fantasy-open', category: 'games', publishedAt: before(7), imageUrl: '/img/banners/fantasy.webp',
+      title: 'Фэнтези-лига: соберите пятёрку на 100 кредитов',
+      lead: 'Пять игроков в старте, один на скамейке, капитан приносит двойные очки. Не больше двух игроков из одной команды.',
+      body: 'Очки начисляются за реальную статистику: очки, подборы, передачи, перехваты и блок-шоты. Дабл-дабл, победа команды и звание MVP матча дают бонусы.\n\nМежду турами доступно два бесплатных трансфера, каждый следующий стоит 4 очка. Каждое фэнтези-очко превращается в 2 WMC.',
+      link: '/fantasy',
+    },
+    {
+      id: 'giveaway-car', category: 'announce', publishedAt: before(6), imageUrl: '/img/banners/giveaway.webp', pinned: phase !== 'done',
+      title: 'Главный приз сезона — KIA K4 Hatchback',
+      lead: 'Участвовать может любой зарегистрированный болельщик. Победителя определим в прямом эфире после финала.',
+      body: 'Чтобы попасть в розыгрыш, достаточно войти в хаб и нажать «Участвовать» на странице розыгрыша. Приём заявок закрывается со стартом финального матча.\n\nРозыгрыш проверяемый: хеш секретного сида опубликован заранее, а победитель вычисляется из сида и итогового счёта финала. Любой может пересчитать результат сам.',
+      link: '/giveaway',
+    },
+    {
+      id: 'rosters', category: 'teams', publishedAt: before(5), imageUrl: '/img/teams/vlk-cover.webp', teamIds: ['vlk', 'leg'],
+      title: 'Составы утверждены: «Чёрные Волки» и «Легион» — главные фавориты',
+      lead: 'В каждой команде четыре медийных игрока и два экс-профессионала. Смотрим, у кого самая дорогая пятёрка в фэнтези.',
+      body: '«Чёрные Волки» собрали самый дорогой состав сезона, в фэнтези их лидеры стоят больше 12 кредитов. «Легион» делает ставку на опыт: оба экс-профи команды играли в студенческой лиге.\n\nТёмной лошадкой считают «Сигнал» из Новосибирска: команда редко теряет мяч и быстро переходит в атаку.',
+      link: '/teams',
+    },
+    {
+      id: 'store-open', category: 'store', publishedAt: before(4), imageUrl: '/img/store/jersey.webp',
+      title: 'Магазин открыт: именная джерси сезона и VIP-проход на финал',
+      lead: 'Тратьте заработанные WMC на мерч, билеты и встречу с командой в раздевалке. Количество ограничено.',
+      body: 'В магазине восемь позиций: от цифрового стикерпака за 300 WMC до мяча с автографами всех капитанов. Мерч доставляем по адресу, VIP-проход и мит-энд-грит выдаются на арене.\n\nЛимиты на одного человека указаны в карточке товара. Если передумаете, заказ можно отменить до подтверждения, монеты вернутся на баланс.',
+      link: '/store',
+    },
+    {
+      id: 'checkin', category: 'announce', publishedAt: before(2),
+      title: 'Чекин на арене приносит +300 WMC',
+      lead: 'Сканируйте QR-код у входа во Дворец спорта в любой игровой день — монеты и значок «Арена» начислятся сразу.',
+      body: 'Код меняется каждый игровой день, поэтому получить бонус можно один раз за день. Значок «Арена» появится в профиле и будет виден другим болельщикам.',
+    },
+  ];
+
+  const groupsDone = phase === 'playoffs' || phase === 'done';
+  if (groupsDone) {
+    const lastGroup = matches.filter((m) => m.stage === 'group').map((m) => m.startsAt).sort().at(-1)!;
+    const semis = matches.filter((m) => m.stage === 'semi');
+    const names = semis.map((m) => `«${team(m.homeId)?.name}» — «${team(m.awayId)?.name}»`).join(' и ');
+    news.push({
+      id: 'semis-set', category: 'match', publishedAt: new Date(Date.parse(lastGroup) + 3 * 3600000).toISOString(), imageUrl: team(semis[0]?.homeId)?.coverUrl,
+      teamIds: semis.flatMap((m) => [m.homeId, m.awayId]).filter(Boolean) as string[],
+      title: 'Определились полуфиналисты WMS Basketball',
+      lead: `Групповой этап позади. В полуфиналах сыграют ${names}.`,
+      body: `После трёх туров по две лучшие команды каждой группы вышли в плей-офф. Пары полуфиналов: ${names}.\n\nПикем плей-офф уже открыт: угадайте победителей полуфиналов, чемпиона и MVP финала.`,
+      link: '/standings',
+    });
+    const po = pickem.find((s) => s.id === 'playoffs');
+    if (po) {
+      news.push({
+        id: 'pickem-playoffs-open', category: 'games', publishedAt: po.opensAt, imageUrl: '/img/banners/pickem.webp',
+        title: 'Пикем плей-офф открыт: чемпион стоит 300 WMC',
+        lead: 'Выберите победителей полуфиналов, чемпиона и MVP финала. Прогнозы принимаются до начала первого полуфинала.',
+        body: 'За каждый угаданный полуфинал — 100 WMC, за чемпиона — 300 WMC, за MVP финала — 200 WMC. Если угадаете всё, получите ещё 200 WMC сверху.',
+        link: '/pickem',
+      });
+    }
+  }
+  if (phase === 'done') {
+    const fin = matches.find((m) => m.stage === 'final')!;
+    const champ = team(fin.score && fin.score.home > fin.score.away ? fin.homeId : fin.awayId);
+    news.push({
+      id: 'champion', category: 'match', publishedAt: new Date(Date.parse(fin.startsAt) + 3 * 3600000).toISOString(), imageUrl: champ?.coverUrl,
+      teamIds: champ ? [champ.id] : [], matchId: fin.id, pinned: true,
+      title: `«${champ?.name}» — чемпионы первого сезона WMS Basketball`,
+      lead: 'Финал в Алматы собрал полный Дворец спорта. Розыгрыш KIA K4 проведён в прямом эфире сразу после игры.',
+      body: `«${champ?.name}» забирают титул первого сезона. Полный бокс-скор финала и MVP — на странице матча.\n\nСпасибо всем, кто был на трибунах и в хабе. Итоги пикема и фэнтези подсчитаны, монеты начислены. Магазин работает до конца месяца.`,
+    });
+  }
+  return news;
 }

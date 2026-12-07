@@ -62,6 +62,7 @@ export interface Match {
   score?: { home: number; away: number; quarters?: [number, number][] };
   liveClock?: string;    // "Q3 04:12"
   mvpId?: ID;
+  streamUrl?: string;    // optional YouTube/Twitch/embed URL for the 3D Live Arena jumbotron
 }
 
 export interface StatLine {
@@ -200,6 +201,24 @@ export interface Giveaway {
   entrants: number;
   modelUrl?: string;     // GLB of the real car, replaces the mystery coupe
   imageUrl?: string;
+}
+
+/* ---------- News ---------- */
+
+export type NewsCategory = 'announce' | 'match' | 'teams' | 'games' | 'store';
+
+export interface NewsItem {
+  id: ID;
+  title: string;
+  lead: string;           // 1–2 sentences shown in lists and under the title
+  body: string;           // paragraphs separated by a blank line
+  category: NewsCategory;
+  publishedAt: ISODate;   // future date = scheduled, hidden until then
+  imageUrl?: string;      // 16:9
+  teamIds?: ID[];
+  matchId?: ID;
+  link?: string;          // hub route for the call to action, e.g. "/pickem"
+  pinned?: boolean;       // keeps the item in the featured slot
 }
 
 /* ---------- Leaderboards ---------- */

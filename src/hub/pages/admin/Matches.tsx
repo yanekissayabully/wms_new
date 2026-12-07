@@ -63,6 +63,7 @@ export default function AdminMatches() {
       ...edit,
       group: edit.stage === 'group' ? edit.group : undefined,
       liveClock: edit.status === 'live' ? edit.liveClock : undefined,
+      streamUrl: edit.streamUrl?.trim() || undefined,
       score: edit.status === 'scheduled' ? undefined : edit.score ?? { home: 0, away: 0 },
     };
     if (!(await save('matches', m, ''))) return;
@@ -107,6 +108,7 @@ export default function AdminMatches() {
               {edit.status === 'live' ? <TextField label="Время на табло" placeholder="Q3 · 04:12" value={edit.liveClock} onChange={(liveClock) => set({ liveClock })} /> : <div />}
               <SelectField label="MVP матча" value={edit.mvpId ?? null} onChange={(mvpId) => set({ mvpId })}
                 options={[...roster(edit.homeId), ...roster(edit.awayId)].map((p) => ({ id: p.id, label: `${p.nickname} · ${w.team(p.teamId)?.short}` }))} />
+              <TextField label="Embed-трансляция (YouTube / Twitch / VK)" wide placeholder="https://www.youtube.com/embed/..." value={edit.streamUrl} onChange={(streamUrl) => set({ streamUrl })} />
             </FormGrid>
 
             {edit.status !== 'scheduled' && (

@@ -19,6 +19,7 @@ service cloud.firestore {
     match /pickemStages/{id}  { allow read: if true; allow write: if isAdmin(); }
     match /storeItems/{id}    { allow read: if true; allow write: if isAdmin(); }
     match /giveaways/{id}     { allow read: if true; allow write: if isAdmin(); }
+    match /news/{id}          { allow read: if true; allow write: if isAdmin(); }
 
     // ---------- users ----------
     match /users/{uid} {

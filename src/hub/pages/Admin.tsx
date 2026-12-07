@@ -6,6 +6,7 @@ import { Empty, PageHead, Seg, SignInButton } from '../ui/kit';
 
 const TABS = [
   { id: 'overview', label: 'Обзор', C: lazy(() => import('./admin/Overview')) },
+  { id: 'news', label: 'Новости', C: lazy(() => import('./admin/News')) },
   { id: 'teams', label: 'Команды', C: lazy(() => import('./admin/Teams')) },
   { id: 'players', label: 'Игроки', C: lazy(() => import('./admin/Players')) },
   { id: 'matches', label: 'Матчи и статистика', C: lazy(() => import('./admin/Matches')) },

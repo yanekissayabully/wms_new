@@ -11,12 +11,12 @@ import { getFunctions, httpsCallable } from 'firebase/functions';
 import { getDownloadURL, getStorage, ref as sref, uploadString } from 'firebase/storage';
 import { HubError, type AdminCol, type AdminOrder, type HubAdapter, type HubState, type World } from './adapter';
 import type {
-  FanRow, FantasyRound, FantasyTeam, Giveaway, HubEvent, LedgerEntry, Match, Order, PickemEntry, PickemStage,
+  FanRow, FantasyRound, FantasyTeam, Giveaway, HubEvent, LedgerEntry, Match, NewsItem, Order, PickemEntry, PickemStage,
   Player, StatLine, StoreItem, Team, UserProfile,
 } from './types';
 
 const EVENT_ID = import.meta.env.VITE_WMS_EVENT_ID || 'wms-basketball-s01';
-const DATE_KEYS = new Set(['startsAt', 'endsAt', 'locksAt', 'opensAt', 'closesAt', 'drawAt', 'createdAt', 'updatedAt', 'nickChangedAt']);
+const DATE_KEYS = new Set(['startsAt', 'endsAt', 'locksAt', 'opensAt', 'closesAt', 'drawAt', 'createdAt', 'updatedAt', 'nickChangedAt', 'publishedAt']);
 
 /** Firestore Timestamps -> ISO strings, recursively (the UI works with ISO dates). */
 function fromFs(v: unknown): unknown {
@@ -34,7 +34,7 @@ function toFs(v: unknown, key = ''): unknown {
 }
 const COLS: Record<AdminCol, string> = {
   event: 'events', teams: 'teams', players: 'players', matches: 'matches', stats: 'matchStats',
-  rounds: 'fantasyRounds', pickem: 'pickemStages', store: 'storeItems', giveaway: 'giveaways',
+  rounds: 'fantasyRounds', pickem: 'pickemStages', store: 'storeItems', giveaway: 'giveaways', news: 'news',
 };
 
 export function createFirebaseAdapter(): HubAdapter {
@@ -58,7 +58,7 @@ export function createFirebaseAdapter(): HubAdapter {
   const s: HubState = { ready: false, world: null, user: null, ledger: [], picks: {}, fantasy: null, orders: [], giveawayEntered: false, sold: {} };
   const parts: Partial<World> = {};
   const emit = () => {
-    const keys: (keyof World)[] = ['event', 'teams', 'players', 'matches', 'stats', 'rounds', 'pickem', 'store', 'giveaway', 'fans'];
+    const keys: (keyof World)[] = ['event', 'teams', 'players', 'matches', 'stats', 'rounds', 'pickem', 'store', 'giveaway', 'fans', 'news'];
     if (keys.every((k) => parts[k] !== undefined)) { s.world = { ...(parts as World) }; s.ready = true; }
     listeners.forEach((l) => l({ ...s }));
   };
@@ -78,7 +78,22 @@ export function createFirebaseAdapter(): HubAdapter {
     s.sold = Object.fromEntries(parts.store.map((i) => [i.id, (i as { sold?: number }).sold ?? 0]));
     emit();
   });
-  onSnapshot(byEvent('giveaways'), (q) => { parts.giveaway = list<Giveaway>(q)[0]; emit(); });
+  let offGiveaway: (() => void) | null = null;
+  let activeUid: string | null = null;
+  let isClaimAdmin = false;
+
+  const syncGiveawayEntry = () => {
+    offGiveaway?.();
+    offGiveaway = null;
+    if (!activeUid || !parts.giveaway?.id) return;
+    offGiveaway = onSnapshot(doc(db, 'giveawayEntries', `${parts.giveaway.id}_${activeUid}`), (d) => {
+      s.giveawayEntered = d.exists();
+      emit();
+    });
+  };
+
+  onSnapshot(byEvent('giveaways'), (q) => { parts.giveaway = list<Giveaway>(q)[0]; syncGiveawayEntry(); emit(); });
+  onSnapshot(byEvent('news'), (q) => { parts.news = list<NewsItem>(q); emit(); });
   onSnapshot(query(collection(db, 'users'), orderBy('stats.total', 'desc'), limit(50)), (q) => {
     parts.fans = q.docs.map((d) => {
       const u = d.data();
@@ -91,19 +106,36 @@ export function createFirebaseAdapter(): HubAdapter {
   let offUser: (() => void)[] = [];
   onAuthStateChanged(auth, (fu: User | null) => {
     offUser.forEach((f) => f()); offUser = [];
+    offGiveaway?.(); offGiveaway = null;
+    activeUid = fu?.uid ?? null;
+    isClaimAdmin = false;
     s.user = null; s.ledger = []; s.picks = {}; s.fantasy = null; s.orders = []; s.giveawayEntered = false;
     if (!fu) { emit(); return; }
     const uid = fu.uid;
+    fu.getIdTokenResult().then((tok) => {
+      if (activeUid !== uid) return;
+      isClaimAdmin = tok.claims.admin === true;
+      if (isClaimAdmin && s.user && s.user.role !== 'admin') {
+        s.user = { ...s.user, role: 'admin' };
+        emit();
+      }
+    }).catch(() => {});
     offUser.push(
-      onSnapshot(doc(db, 'users', uid), (d) => { s.user = d.exists() ? (fromFs({ uid, ...d.data() }) as UserProfile) : null; emit(); }),
+      onSnapshot(doc(db, 'users', uid), (d) => {
+        if (!d.exists()) { s.user = null; emit(); return; }
+        const profile = fromFs({ uid, ...d.data() }) as UserProfile;
+        if (isClaimAdmin) profile.role = 'admin';
+        s.user = profile;
+        emit();
+      }),
       onSnapshot(query(collection(db, 'ledger'), where('uid', '==', uid), orderBy('createdAt', 'desc'), limit(100)), (q) => { s.ledger = list<LedgerEntry>(q); emit(); }),
       onSnapshot(query(collection(db, 'pickemEntries'), where('uid', '==', uid)), (q) => {
         s.picks = Object.fromEntries(list<PickemEntry>(q).map((e) => [e.stageId, e])); emit();
       }),
       onSnapshot(doc(db, 'fantasyTeams', `${EVENT_ID}_${uid}`), (d) => { s.fantasy = d.exists() ? (fromFs(d.data()) as FantasyTeam) : null; emit(); }),
       onSnapshot(query(collection(db, 'orders'), where('uid', '==', uid), orderBy('createdAt', 'desc')), (q) => { s.orders = list<Order>(q); emit(); }),
-      onSnapshot(doc(db, 'giveawayEntries', `${parts.giveaway?.id ?? 'car-s01'}_${uid}`), (d) => { s.giveawayEntered = d.exists(); emit(); }),
     );
+    syncGiveawayEntry();
   });
 
   const uid = () => { const u = auth.currentUser; if (!u) throw new HubError('Войдите через Google, чтобы продолжить'); return u.uid; };

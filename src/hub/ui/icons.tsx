@@ -41,5 +41,6 @@ export const I = {
   external: P('M14 4h6v6M20 4l-9 9M18 14v6H4V6h6'),
   play: P('M7 5v14l12-7z'),
   sparkle: P('M12 3v4M12 17v4M3 12h4M17 12h4M6 6l2.5 2.5M15.5 15.5 18 18M6 18l2.5-2.5M15.5 8.5 18 6'),
+  news: P('M4 5h12v14H4zM16 9h4v8a2 2 0 0 1-2 2h-2M8 9h4M8 13h4M8 16h2'),
 };
 export type IconName = keyof typeof I;

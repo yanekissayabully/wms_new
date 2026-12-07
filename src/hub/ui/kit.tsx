@@ -124,7 +124,7 @@ export function Countdown({ to, compact }: { to: string; compact?: boolean }) {
   return (
     <span className="row" style={{ gap: 8 }}>
       {cells.map(([v, l]) => (
-        <span key={l} style={{ display: 'grid', justifyItems: 'center', minWidth: 46, padding: '8px 6px', borderRadius: 10, background: 'var(--s2)', border: '1px solid var(--line)' }}>
+        <span key={l} style={{ display: 'grid', justifyItems: 'center', minWidth: 46, padding: '8px 6px', borderRadius: 2, background: 'var(--s2)', border: '1px solid var(--line2)' }}>
           <span className="num" style={{ fontSize: 26, lineHeight: 1 }}>{pad(v)}</span>
           <span className="label" style={{ fontSize: 9 }}>{l}</span>
         </span>
@@ -209,7 +209,7 @@ export function SignInButton({ label = 'Войти через Google', block }: 
 
 export function SignInCard({ title, text }: { title: string; text: string }) {
   return (
-    <div className="card" style={{ display: 'grid', gap: 14, justifyItems: 'start', background: 'linear-gradient(135deg, rgba(255,106,31,.14), transparent 60%), var(--s1)' }}>
+    <div className="card" style={{ display: 'grid', gap: 14, justifyItems: 'start', borderTop: '2px solid var(--accent)' }}>
       <span className="chip chip--accent"><I.lock width={12} /> Нужен вход</span>
       <h3 className="h2">{title}</h3>
       <p className="mute" style={{ maxWidth: '52ch' }}>{text}</p>
@@ -264,12 +264,12 @@ export function Bars({ data, height = 150, unit = '', color = 'var(--accent)' }:
             aria-label={`${d.label}: ${d.value}${unit}`}>
             <div style={{
               width: '100%', maxWidth: 56, margin: '0 auto', height: `${Math.max(2, (d.value / max) * 100)}%`, background: color,
-              borderRadius: '4px 4px 0 0', opacity: hover === null || hover === i ? 1 : 0.45, transition: 'opacity .2s, height .6s var(--ease)',
+              borderRadius: '2px 2px 0 0', opacity: hover === null || hover === i ? 1 : 0.45, transition: 'opacity .2s, height .6s var(--ease)',
             }} />
             {hover === i && (
               <div style={{
                 position: 'absolute', bottom: `calc(${(d.value / max) * 100}% + 8px)`, left: '50%', transform: 'translateX(-50%)', zIndex: 2,
-                background: 'var(--s3)', border: '1px solid var(--line2)', borderRadius: 8, padding: '6px 9px', whiteSpace: 'nowrap', pointerEvents: 'none',
+                background: 'var(--s3)', border: '1px solid var(--line2)', borderRadius: 2, padding: '6px 9px', whiteSpace: 'nowrap', pointerEvents: 'none',
               }}>
                 <div className="mono" style={{ fontSize: 12, fontWeight: 700 }}>{fmt1(d.value)}{unit}</div>
                 <div className="dim" style={{ fontSize: 11 }}>{d.sub ?? d.label}</div>

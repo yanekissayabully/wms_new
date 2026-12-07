@@ -107,7 +107,7 @@ export const saveFantasyTeam = onCall(async (req) => {
     const prev = (await tx.get(ref)).data() as FantasyTeam | undefined;
     const now = Date.now();
     const live = roundsSnap.docs.map((d) => d.data()).find((r) => now >= millis(r.locksAt) && !r.scored);
-    if (live && prev) throw new HttpsError('failed-precondition', `Составы заморожены: ${live.title}`);
+    if (live) throw new HttpsError('failed-precondition', `Составы заморожены: ${live.title}`);
     const bought: Record<string, number> = {};
     for (const pid of all) bought[pid] = prev?.bought?.[pid] ?? players.find((p) => p.id === pid)?.fantasyPrice ?? 0;
     const clean: FantasyTeam = {

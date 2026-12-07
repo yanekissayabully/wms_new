@@ -2,6 +2,7 @@ import { lazy, Suspense, useState } from 'react';
 import { useHub, useWorld } from '../api/hub';
 import { I } from '../ui/icons';
 import { Countdown, Modal, SignInButton, fmtDayTime, fmtInt, toast, useAction, useNow } from '../ui/kit';
+import { downloadStoryCard } from '../ui/shareCard';
 
 const Car3D = lazy(() => import('../ui/Car3D').then((m) => ({ default: m.Car3D })));
 
@@ -62,7 +63,30 @@ export default function Giveaway() {
           <div style={{ display: 'grid', gap: 10, justifyItems: 'end' }}>
             <span className="mono mute" style={{ fontSize: 13 }}><b className="num" style={{ fontSize: 22, color: 'var(--text)' }}>{fmtInt(entrants)}</b> участников</span>
             {state.giveawayEntered ? (
-              <span className="chip chip--good" style={{ height: 40, padding: '0 16px' }}><I.check width={14} /> Вы участвуете</span>
+              <div className="row wrap" style={{ gap: 8 }}>
+                <span className="chip chip--good" style={{ height: 40, padding: '0 14px' }}><I.check width={14} /> Вы участвуете</span>
+                <button
+                  type="button"
+                  className="btn btn--light btn--sm"
+                  style={{ height: 40 }}
+                  onClick={() => downloadStoryCard({
+                    kicker: 'Розыгрыш автомобиля · Билет участника',
+                    title: g.prize.name,
+                    subtitle: 'Я в розыгрыше главного приза WMS Basketball',
+                    nickname: state.user?.nickname ?? 'fan',
+                    rows: [
+                      { left: 'Главный приз', right: g.prize.name, accent: true },
+                      { left: 'Участников', right: fmtInt(entrants) },
+                      { left: 'Прямой эфир', right: fmtDayTime(g.drawAt) },
+                      { left: 'Статус билета', right: 'ПОДТВЕРЖДЁН ✓', accent: true },
+                    ],
+                    footerNote: 'Участвуй бесплатно в WMS Hub',
+                    filename: 'wms-giveaway-story.png',
+                  })}
+                >
+                  <I.camera width={14} /> Карточка для Stories
+                </button>
+              </div>
             ) : !state.user ? (
               <SignInButton label="Войти и участвовать" />
             ) : (

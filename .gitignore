@@ -4,3 +4,7 @@ _source
 .DS_Store
 .env.local
 .seed
+.vercel
+
+.vercel
+.env*

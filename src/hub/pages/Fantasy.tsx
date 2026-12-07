@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router';
 import { useHub, useWorld } from '../api/hub';
 import { fantasyTeamPoints, perGame, statPoints, validateFantasyTeam } from '../api/scoring';
@@ -7,6 +7,10 @@ import { I } from '../ui/icons';
 import {
   Bars, Countdown, PageHead, PlayerAvatar, Seg, SignInCard, TeamBadge, fmt1, fmtInt, toast, useAction, useNow,
 } from '../ui/kit';
+import type { CourtPlayer } from '../ui/FantasyCourt3D';
+import { downloadStoryCard } from '../ui/shareCard';
+
+const FantasyCourt3D = lazy(() => import('../ui/FantasyCourt3D'));
 
 const EMPTY: FantasyTeam = { players: [], benchId: null, captainId: null, bought: {}, budget: FANTASY.budget, transfersLeft: FANTASY.freeTransfers, history: [] };
 // Slot positions on the half court (percent of the court box).
@@ -77,6 +81,32 @@ export default function Fantasy() {
   useEffect(() => setDraft(state.fantasy ?? EMPTY), [state.fantasy]);
 
   const [target, setTarget] = useState<number | 'bench' | null>(null);
+  const [view, setView] = useState<'2d' | '3d'>(() => (saved.players.length >= FANTASY.starters ? '3d' : '2d'));
+  const prevCount = useRef(saved.players.length);
+  useEffect(() => {
+    if (draft.players.length >= FANTASY.starters && prevCount.current < FANTASY.starters) setView('3d');
+    if (draft.players.length === 0 && view === '3d') setView('2d');
+    prevCount.current = draft.players.length;
+  }, [draft.players.length, view]);
+
+  const courtPlayers: CourtPlayer[] = useMemo(() => draft.players.map((pid) => {
+    const p = w.player(pid);
+    const t = w.team(p?.teamId);
+    return p ? {
+      id: p.id, nickname: p.nickname, number: p.number, position: p.position, teamShort: t?.short,
+      color: t?.color ?? '#ff4500', color2: t?.color2 ?? '#141418', isCaptain: draft.captainId === p.id,
+    } : null;
+  }).filter(Boolean) as CourtPlayer[], [draft.players, draft.captainId, w]);
+
+  const benchPlayer: CourtPlayer | null = useMemo(() => {
+    const p = w.player(draft.benchId);
+    const t = w.team(p?.teamId);
+    return p ? {
+      id: p.id, nickname: p.nickname, number: p.number, position: p.position, teamShort: t?.short,
+      color: t?.color ?? '#444', color2: t?.color2 ?? '#141418', isCaptain: false,
+    } : null;
+  }, [draft.benchId, w]);
+
   const [pos, setPos] = useState<'all' | Position>('all');
   const [teamF, setTeamF] = useState<'all' | ID>('all');
   const [sort, setSort] = useState<'price' | 'fp' | 'avg'>('price');
@@ -147,26 +177,63 @@ export default function Fantasy() {
   return (
     <>
       <PageHead kicker={`Бюджет ${FANTASY.budget} FC · 1 очко = ${FANTASY.coinsPerPoint} WMC`} title={<>Фэнтези <span className="serif" style={{ color: 'var(--accent)' }}>пятёрка</span></>}
-        text={`Соберите 5 игроков и запасного на ${FANTASY.budget} фэнтези-кредитов. Реальная статистика превращается в очки, очки — в WMSCoin. Капитан приносит ×2, не больше ${FANTASY.maxPerTeam} игроков из одной команды.`} />
+        text={`Соберите 5 игроков и запасного на ${FANTASY.budget} фэнтези-кредитов. Реальная статистика превращается в очки, очки — в WMSCoin. Капитан приносит ×2, не больше ${FANTASY.maxPerTeam} игроков из одной команды.`}
+        right={<Link to="/compare" className="btn btn--ghost btn--sm"><I.swap width={14} /> Сравнить игроков 1v1</Link>} />
 
       {!state.user && <SignInCard title="Соберите свою пятёрку" text="Войдите через Google — получите 100 FC бюджета и начните зарабатывать WMC на реальных матчах." />}
 
       <div className="grid g-main" style={{ alignItems: 'start' }}>
         <section className="card" style={{ display: 'grid', gap: 16 }}>
           <div className="card__head" style={{ margin: 0, flexWrap: 'wrap' }}>
-            <h2 className="h2">Мой состав</h2>
+            <div className="row wrap" style={{ gap: 12 }}>
+              <h2 className="h2">Мой состав</h2>
+              {draft.players.length > 0 && (
+                <Seg value={view} onChange={setView} items={[{ id: '2d', label: 'Схема 2D' }, { id: '3d', label: '3D Площадка' }]} />
+              )}
+            </div>
             {locked ? <span className="chip"><I.lock width={12} />Заморожен · {liveRound!.title}</span>
               : nextRound ? <span className="row" style={{ gap: 8 }}><span className="label">{nextRound.title} через</span><Countdown to={nextRound.locksAt} compact /></span>
               : <span className="chip">Сезон завершён</span>}
           </div>
-          <Court team={draft} editable={editable} onSlot={(i) => { setTarget(i); document.getElementById('market')?.scrollIntoView({ behavior: 'smooth' }); }}
-            onCaptain={(id) => setDraft((d) => ({ ...d, captainId: id }))} onRemove={remove} />
+          {view === '3d' && courtPlayers.length > 0 ? (
+            <Suspense fallback={<div className="court3d"><span className="label" style={{ placeSelf: 'center' }}>Загрузка 3D-площадки…</span></div>}>
+              <FantasyCourt3D players={courtPlayers} bench={benchPlayer} />
+            </Suspense>
+          ) : (
+            <Court team={draft} editable={editable} onSlot={(i) => { setTarget(i); document.getElementById('market')?.scrollIntoView({ behavior: 'smooth' }); }}
+              onCaptain={(id) => setDraft((d) => ({ ...d, captainId: id }))} onRemove={remove} />
+          )}
           <div className="row wrap" style={{ gap: 10, justifyContent: 'space-between' }}>
             <span className="mute" style={{ fontSize: 13.5 }}>
               {v.ok ? 'Состав готов к сохранению.' : v.errors[0]}{state.fantasy && changes > 0 && <> · замен: {changes}{transfersLeft < 0 && <span style={{ color: 'var(--bad)' }}> (штраф −{-transfersLeft * FANTASY.extraTransferCost} очк.)</span>}</>}
             </span>
             {editable && (
-              <span className="row" style={{ gap: 8 }}>
+              <span className="row wrap" style={{ gap: 8 }}>
+                {draft.players.length > 0 && (
+                  <button
+                    type="button"
+                    className="btn btn--ghost btn--sm"
+                    onClick={() => downloadStoryCard({
+                      kicker: 'WMS Fantasy · Моя пятёрка',
+                      title: 'Фэнтези состав',
+                      subtitle: `Бюджет ${fmt1(v.spent)} / ${FANTASY.budget} FC · Очки: ${fmt1(total)}`,
+                      nickname: state.user?.nickname ?? 'fan',
+                      rows: draft.players.map((pid) => {
+                        const p = w.player(pid);
+                        const cap = pid === draft.captainId;
+                        return {
+                          left: `${cap ? '★ ' : ''}${p?.nickname ?? 'Игрок'} (${w.team(p?.teamId)?.short ?? ''})`,
+                          right: `${p?.position ?? ''} · ${fmt1(p?.fantasyPrice ?? 0)} FC`,
+                          accent: cap,
+                        };
+                      }),
+                      footerNote: 'Собери свою пятёрку в WMS Hub',
+                      filename: 'wms-fantasy-story.png',
+                    })}
+                  >
+                    <I.camera width={14} /> Для Stories
+                  </button>
+                )}
                 {dirty && <button className="btn btn--ghost btn--sm" onClick={() => setDraft(saved)}>Отменить</button>}
                 <button className="btn btn--primary" disabled={!v.ok || !dirty || busy} onClick={() => run(() => api!.saveFantasy(draft), 'Состав сохранён')}>
                   {busy ? 'Сохраняем…' : state.fantasy ? 'Сохранить изменения' : 'Сохранить состав'}
