@@ -1152,3 +1152,126 @@ textarea.input { height: auto; min-height: 96px; padding: 11px 12px; resize: ver
 .psv-loader-container { background: transparent !important; }
 .psv-loader { color: var(--accent) !important; background: rgba(12, 12, 15, 0.92) !important; font-family: var(--mono); font-size: 11px; letter-spacing: 0.1em; }
 .psv-navbar { background: rgba(5, 5, 6, 0.85) !important; backdrop-filter: blur(10px); }
+
+/* ==========================================================================
+   ReactBits Polish Layer (self-contained micro-interactions, safe to revert)
+   ========================================================================== */
+
+/* 1. ClickSpark canvas overlay */
+.rb-sparks {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100vh;
+  pointer-events: none;
+  z-index: 9999;
+}
+
+/* 2. CountUp tabular stability */
+.rb-countup { font-variant-numeric: tabular-nums; }
+
+/* 3. BlurText entrance on PageHead title */
+.rb-blur-in {
+  animation: rbBlurIn 0.36s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+@keyframes rbBlurIn {
+  from { opacity: 0; filter: blur(8px); transform: translateY(8px); }
+  to { opacity: 1; filter: blur(0); transform: translateY(0); }
+}
+
+/* 4. ShinyText broadcast light sweep */
+.rb-shiny {
+  background: linear-gradient(
+    110deg,
+    currentColor 35%,
+    #ffffff 50%,
+    currentColor 65%
+  );
+  background-size: 240% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  animation: rbShine 4.2s linear infinite;
+}
+@keyframes rbShine {
+  0% { background-position: 120% 0; }
+  100% { background-position: -120% 0; }
+}
+
+/* 5. SpotlightCard cursor-tracking glow */
+.rb-spot {
+  position: relative;
+  overflow: hidden;
+}
+.rb-spot::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.28s ease;
+  background: radial-gradient(
+    360px circle at var(--mx, 50%) var(--my, 50%),
+    rgba(255, 69, 0, 0.14),
+    rgba(255, 176, 32, 0.05) 38%,
+    transparent 68%
+  );
+  z-index: 2;
+}
+.rb-spot:hover::after { opacity: 1; }
+
+/* 6. GlareHover specular sweep on primary buttons */
+.btn--primary {
+  position: relative;
+  overflow: hidden;
+}
+.btn--primary::after {
+  content: '';
+  position: absolute;
+  inset: -40% -20%;
+  background: linear-gradient(
+    115deg,
+    transparent 38%,
+    rgba(255, 255, 255, 0.28) 50%,
+    transparent 62%
+  );
+  transform: translateX(-110%);
+  transition: transform 0.55s cubic-bezier(0.22, 1, 0.36, 1);
+  pointer-events: none;
+}
+.btn--primary:hover::after { transform: translateX(110%); }
+
+/* 7. Tactile micro-press feedback (Emil Kowalski / Apple restraint) */
+.btn:active:not(:disabled),
+.seg button:active,
+.coin-pill:active {
+  transform: scale(0.975);
+}
+
+/* 8. Subtle broadcast border gleam on interactive match/nav cards */
+.hmatch,
+.card--hover {
+  transition: border-color 0.2s ease, background-color 0.2s ease, transform 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.hmatch:hover {
+  border-color: rgba(255, 69, 0, 0.42);
+  background: rgba(255, 69, 0, 0.04);
+}
+.hero-banner:hover {
+  border-color: rgba(255, 69, 0, 0.55);
+}
+.live-hero:hover {
+  border-color: rgba(255, 42, 66, 0.55);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rb-blur-in,
+  .rb-shiny,
+  .btn--primary::after {
+    animation: none !important;
+    transition: none !important;
+  }
+  .rb-sparks,
+  .rb-spot::after {
+    display: none !important;
+  }
+}

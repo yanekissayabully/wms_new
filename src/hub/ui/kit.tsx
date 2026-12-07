@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { useHub } from '../api/hub';
 import type { Player, Team } from '../api/types';
+import { CountUp, DecryptedText } from './bits';
 import { I } from './icons';
 
 /* ---------------- formatting ---------------- */
@@ -54,7 +55,7 @@ export function Coins({ n, size = 'md' }: { n: number; size?: 'sm' | 'md' | 'lg'
   return (
     <span className="row" style={{ gap: 6, display: 'inline-flex' }}>
       <Coin />
-      <span className="num" style={{ fontSize: fs, lineHeight: 1 }}>{fmtInt(n)}</span>
+      <span className="num" style={{ fontSize: fs, lineHeight: 1 }}><CountUp value={n} /></span>
     </span>
   );
 }
@@ -223,8 +224,8 @@ export function PageHead({ kicker, title, text, right }: { kicker: string; title
   return (
     <header className="phead rise">
       <div>
-        <div className="phead__k label">{kicker}</div>
-        <h1 className="h1">{title}</h1>
+        <div className="phead__k label"><DecryptedText text={kicker} /></div>
+        <h1 className="h1 rb-blur-in">{title}</h1>
         {text && <p>{text}</p>}
       </div>
       {right}

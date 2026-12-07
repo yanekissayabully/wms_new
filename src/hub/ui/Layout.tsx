@@ -3,6 +3,7 @@ import { Link, NavLink, Outlet, ScrollRestoration, useLocation } from 'react-rou
 import { useHub } from '../api/hub';
 import { DEMO_PHASES } from '../api/demo-data';
 import { I, type IconName } from './icons';
+import { ClickSpark, CountUp } from './bits';
 import { Coin, Logo, Seg, SignInButton, TeamBadge, Toasts, UserAvatar, fmtInt, useAction } from './kit';
 
 interface NavItem { to: string; label: string; icon: IconName; end?: boolean }
@@ -74,7 +75,7 @@ function UserCorner() {
   return (
     <>
       <Link to="/me" className="coin-pill" aria-label={`Баланс ${state.user.coins} WMC`}>
-        <Coin /> <b>{fmtInt(state.user.coins)}</b>
+        <Coin /> <b><CountUp value={state.user.coins} /></b>
       </Link>
       <Link to="/me" aria-label="Личный кабинет"><UserAvatar url={state.user.avatarUrl} name={state.user.nickname} size={36} /></Link>
     </>
@@ -96,6 +97,7 @@ export function Layout() {
 
   return (
     <div className="shell">
+      <ClickSpark />
       <header className="nav">
         <div className="nav__in">
           <Link to="/" className="nav__brand" aria-label="WMS Hub">

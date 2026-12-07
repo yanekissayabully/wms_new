@@ -5,6 +5,7 @@ import { NEWS_CAT, buildNewsFeed, groupNewsByDay } from '../api/news';
 import { maxPickemReward, mvpRace, perGame, scorePickem } from '../api/scoring';
 import type { Match } from '../api/types';
 import { I } from '../ui/icons';
+import { CountUp, ShinyText, useSpotlight } from '../ui/bits';
 import {
   Coin, Countdown, PlayerAvatar, SignInButton, TeamBadge, fmt1, fmtDay, fmtDayTime, fmtInt, fmtTime, plural, useNow,
 } from '../ui/kit';
@@ -14,18 +15,19 @@ import { stageText } from '../ui/match';
 function GiveawayHeroBanner() {
   const { state } = useHub();
   const w = useWorld();
+  const spot = useSpotlight();
   return (
-    <Link to="/giveaway" className="hero-banner rise">
+    <Link to="/giveaway" className="hero-banner rb-spot rise" {...spot}>
       <img className="hero-banner__bg" src="/img/banners/giveaway.webp" alt="" />
       <div className="hero-banner__scrim" />
       <div className="hero-banner__body">
         <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
-          <span className="chip chip--accent"><I.car width={12} /> Главный розыгрыш сезона</span>
+          <span className="chip chip--accent"><I.car width={12} /> <ShinyText>Главный розыгрыш сезона</ShinyText></span>
           {state.giveawayEntered
             ? <span className="chip chip--good">Вы участвуете ✓</span>
-            : <span className="chip">{fmtInt(w.giveaway.entrants)} участников</span>}
+            : <span className="chip"><CountUp value={w.giveaway.entrants} /> участников</span>}
         </div>
-        <h1 className="hero-banner__title">
+        <h1 className="hero-banner__title rb-blur-in">
           {w.giveaway.prize.name}
         </h1>
         <p className="mute" style={{ fontSize: 13.5, maxWidth: '46ch' }}>
@@ -95,8 +97,9 @@ function CompactMatchRow({ m }: { m: Match }) {
 function LiveBanner({ m }: { m: Match }) {
   const w = useWorld();
   const h = w.team(m.homeId), a = w.team(m.awayId);
+  const spot = useSpotlight();
   return (
-    <Link to={`/matches/${m.id}`} className="live-hero rise" style={{
+    <Link to={`/matches/${m.id}`} className="live-hero rb-spot rise" {...spot} style={{
       background: `radial-gradient(65% 120% at 0% 100%, ${h?.color ?? '#333'}1e, transparent 58%), radial-gradient(65% 120% at 100% 0%, ${a?.color ?? '#333'}1e, transparent 58%), var(--s1)`,
     }}>
       <div className="row row--between wrap" style={{ gap: 8 }}>
