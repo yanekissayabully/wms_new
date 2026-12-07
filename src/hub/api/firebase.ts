@@ -28,6 +28,12 @@ const ADMIN_EMAILS = new Set([
 ]);
 const NICK_RE = /^[a-zA-Zа-яА-ЯёЁ0-9_.-]{3,20}$/;
 const NICK_COOLDOWN_MS = 30 * 24 * 60 * 60 * 1000;
+const REFERRAL_REWARD = 250;
+const BUILTIN_CHECKINS: Record<string, { title: string; reward: number }> = {
+  'WMS-ALMATY-01': { title: 'Арена Балуан Шолак · Открытие', reward: 500 },
+  'BALUAN-VIP': { title: 'VIP-сектор Балуан Шолак', reward: 500 },
+  'WMS-FINAL-26': { title: 'Финал Сезона 01 · Балуан Шолак', reward: 750 },
+};
 const DATE_KEYS = new Set(['startsAt', 'endsAt', 'locksAt', 'opensAt', 'closesAt', 'drawAt', 'createdAt', 'updatedAt', 'nickChangedAt', 'publishedAt']);
 
 /** Firestore Timestamps -> ISO strings, recursively (the UI works with ISO dates). */
@@ -452,8 +458,81 @@ export function createFirebaseAdapter(): HubAdapter {
         tx.update(gRef, { entrants: (g.entrants ?? 0) + 1 });
       });
     },
+    async claimCheckin(rawCode) {
+      const id = uid();
+      const code = rawCode.trim().toUpperCase().replace(/[^A-Z0-9_-]/g, '');
+      if (code.length < 4) throw new HubError('Введите корректный код арены');
+      let meta = BUILTIN_CHECKINS[code] ?? null;
+      const cSnap = await getDoc(doc(db, 'checkinCodes', code));
+      if (cSnap.exists()) {
+        const d = cSnap.data();
+        if (d.active === false) throw new HubError('Этот QR-код уже деактивирован');
+        meta = { title: String(d.title || 'Чек-ин на арене Балуан Шолак'), reward: Number(d.reward || 500) };
+      }
+      if (!meta) throw new HubError('Код не найден. Проверьте QR на экране арены');
+      let badgeAdded = false;
+      await runTransaction(db, async (tx) => {
+        const ckRef = doc(db, 'checkins', `${code}_${id}`);
+        const uRef = doc(db, 'users', id);
+        const [ckSnap, uSnap] = await Promise.all([tx.get(ckRef), tx.get(uRef)]);
+        if (ckSnap.exists()) throw new HubError('Вы уже активировали этот QR-код');
+        if (!uSnap.exists()) throw new HubError('Профиль ещё загружается, повторите через секунду');
+        const badges = Array.isArray(uSnap.data().badges) ? [...(uSnap.data().badges as string[])] : [];
+        if (!badges.includes('arena')) { badges.push('arena'); badgeAdded = true; }
+        tx.set(ckRef, { uid: id, code, title: meta!.title, reward: meta!.reward, createdAt: serverTimestamp() });
+        tx.update(uRef, { coins: increment(meta!.reward), badges });
+        tx.set(doc(db, 'ledger', `checkin_${code}_${id}`), {
+          uid: id,
+          amount: meta!.reward,
+          type: 'checkin',
+          title: `QR-чек-ин · ${meta!.title}`,
+          createdAt: serverTimestamp(),
+        });
+      });
+      return { reward: meta.reward, title: meta.title, badgeAdded };
+    },
+    async claimReferral(rawReferrer) {
+      const id = uid();
+      const referrerUid = rawReferrer.trim();
+      if (!referrerUid || referrerUid === id) throw new HubError('Нельзя использовать собственную реферальную ссылку');
+      await runTransaction(db, async (tx) => {
+        const rRef = doc(db, 'referrals', id);
+        const uRef = doc(db, 'users', id);
+        const refUserRef = doc(db, 'users', referrerUid);
+        const [rSnap, uSnap, refUserSnap] = await Promise.all([tx.get(rRef), tx.get(uRef), tx.get(refUserRef)]);
+        if (rSnap.exists() || uSnap.data()?.referredBy) throw new HubError('Реферальный бонус уже активирован');
+        if (!uSnap.exists()) throw new HubError('Профиль не найден');
+        if (!refUserSnap.exists()) throw new HubError('Пригласивший пользователь не найден');
+        tx.set(rRef, { uid: id, referrerUid, reward: REFERRAL_REWARD, createdAt: serverTimestamp() });
+        tx.update(uRef, { coins: increment(REFERRAL_REWARD), referredBy: referrerUid });
+        tx.update(refUserRef, {
+          coins: Number(refUserSnap.data().coins ?? 0) + REFERRAL_REWARD,
+          referralsCount: Number(refUserSnap.data().referralsCount ?? 0) + 1,
+        });
+        tx.set(doc(db, 'ledger', `ref_in_${id}`), {
+          uid: id,
+          amount: REFERRAL_REWARD,
+          type: 'referral',
+          title: 'Бонус по приглашению друга',
+          createdAt: serverTimestamp(),
+        });
+      });
+      return { reward: REFERRAL_REWARD };
+    },
 
     admin: {
+      async createCheckinCode(rawCode, title, reward) {
+        const code = rawCode.trim().toUpperCase().replace(/[^A-Z0-9_-]/g, '');
+        if (code.length < 4) throw new HubError('Код: минимум 4 символа (A-Z, 0-9, -)');
+        await setDoc(doc(db, 'checkinCodes', code), {
+          id: code,
+          title: title.trim() || 'Чек-ин на арене Балуан Шолак',
+          reward: Math.max(50, Math.round(reward || 500)),
+          active: true,
+          eventId: EVENT_ID,
+          createdAt: serverTimestamp(),
+        });
+      },
       async save(col, d) {
         const data = d as Record<string, unknown> & { id?: string; matchId?: string; playerId?: string };
         const id = col === 'stats' ? `${data.matchId}_${data.playerId}` : col === 'event' ? EVENT_ID : String(data.id);

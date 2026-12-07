@@ -49,6 +49,8 @@ export interface AdminApi {
   grantCoins(amount: number, reason: string): Promise<void>;
   /** Server jobs: pay out a pick'em stage or a fantasy round. */
   runJob(job: 'settlePickem' | 'scoreRound', id: string): Promise<string>;
+  /** Create or update an arena QR check-in code. */
+  createCheckinCode?(code: string, title: string, reward: number): Promise<void>;
 }
 
 export interface HubAdapter {
@@ -62,6 +64,8 @@ export interface HubAdapter {
   saveFantasy(team: FantasyTeam): Promise<void>;
   redeem(itemId: ID, delivery?: Delivery): Promise<Order>;
   enterGiveaway(): Promise<void>;
+  claimCheckin(code: string): Promise<{ reward: number; title: string; badgeAdded: boolean }>;
+  claimReferral(referrerUid: string): Promise<{ reward: number }>;
   setDemoPhase?(phase: DemoPhase): void;
   resetDemo?(): void;
   /** Demo only: ignore deadlines and make the user an admin, to try every feature. */

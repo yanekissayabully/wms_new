@@ -83,12 +83,14 @@ export interface UserProfile {
   badges: string[];
   createdAt: ISODate;
   nickChangedAt?: ISODate;
+  referredBy?: ID;
+  referralsCount?: number;
   role: 'user' | 'admin';
 }
 
 export type LedgerType =
   | 'signup' | 'profile_complete' | 'pickem' | 'fantasy_round' | 'fantasy_final'
-  | 'checkin' | 'store' | 'refund' | 'admin';
+  | 'checkin' | 'referral' | 'store' | 'refund' | 'admin';
 
 export interface LedgerEntry {
   id: ID;

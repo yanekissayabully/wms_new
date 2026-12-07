@@ -199,6 +199,36 @@ export function createDemoAdapter(): HubAdapter {
       emit();
     },
 
+    async claimCheckin(rawCode) {
+      const u = requireUser();
+      const code = rawCode.trim().toUpperCase().replace(/[^A-Z0-9_-]/g, '');
+      const known: Record<string, { title: string; reward: number }> = {
+        'WMS-ALMATY-01': { title: 'Арена Балуан Шолак · Открытие', reward: 500 },
+        'BALUAN-VIP': { title: 'VIP-сектор Балуан Шолак', reward: 500 },
+        'WMS-FINAL-26': { title: 'Финал Сезона 01 · Балуан Шолак', reward: 750 },
+      };
+      const meta = known[code];
+      if (!meta) throw new HubError('Код не найден. Попробуйте WMS-ALMATY-01');
+      if (p.ledger.some((e) => e.id === `checkin_${code}`)) throw new HubError('Вы уже активировали этот QR-код');
+      await wait(300);
+      const badgeAdded = !u.badges.includes('arena');
+      if (badgeAdded) u.badges = [...u.badges, 'arena'];
+      credit(`checkin_${code}`, 'checkin', meta.reward, `QR-чек-ин · ${meta.title}`);
+      emit();
+      return { reward: meta.reward, title: meta.title, badgeAdded };
+    },
+
+    async claimReferral(referrerUid) {
+      const u = requireUser();
+      if (!referrerUid || referrerUid === u.uid) throw new HubError('Нельзя использовать собственную ссылку');
+      if (u.referredBy) throw new HubError('Реферальный бонус уже активирован');
+      await wait(300);
+      u.referredBy = referrerUid;
+      credit(`ref_${u.uid}`, 'referral', 250, 'Бонус по приглашению друга');
+      emit();
+      return { reward: 250 };
+    },
+
     setDemoPhase(phase) {
       p.phase = phase;
       p.world = undefined; // a phase switch regenerates the world and drops admin edits
@@ -211,6 +241,10 @@ export function createDemoAdapter(): HubAdapter {
     setUnlocked(v) { p.unlocked = v; emit(); },
 
     admin: {
+      async createCheckinCode() {
+        requireAdmin();
+        await wait(200);
+      },
       async save(col: AdminCol, doc: object) {
         requireAdmin();
         await wait(250);

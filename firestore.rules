@@ -52,10 +52,15 @@ service cloud.firestore {
         && request.resource.data.coins == 500;
       allow update: if isAdmin() || (
         isOwner(uid)
-        && onlyChanges(['bio', 'avatarUrl', 'favTeamId', 'nickname', 'nickLower', 'nickChangedAt', 'coins', 'stats'])
+        && onlyChanges(['bio', 'avatarUrl', 'favTeamId', 'nickname', 'nickLower', 'nickChangedAt', 'coins', 'stats', 'badges', 'referredBy', 'referralsCount'])
         && request.resource.data.role == resource.data.role
         && (!('bio' in request.resource.data) || (request.resource.data.bio is string && request.resource.data.bio.size() <= 160))
         && (!('avatarUrl' in request.resource.data) || (request.resource.data.avatarUrl is string && request.resource.data.avatarUrl.size() <= 65536))
+      ) || (
+        signedIn()
+        && onlyChanges(['coins', 'referralsCount'])
+        && request.resource.data.coins == resource.data.coins + 250
+        && request.resource.data.referralsCount == resource.data.get('referralsCount', 0) + 1
       );
       allow delete: if false;
     }
@@ -97,7 +102,27 @@ service cloud.firestore {
       allow update, delete: if false;
     }
 
-    match /checkinCodes/{id} { allow read, write: if isAdmin(); }
+    match /checkinCodes/{id} {
+      allow read: if signedIn();
+      allow write: if isAdmin();
+    }
+
+    match /checkins/{id} {
+      allow read: if isOwner(resource.data.uid) || isAdmin();
+      allow create: if signedIn()
+        && request.resource.data.uid == request.auth.uid
+        && id == request.resource.data.code + '_' + request.auth.uid;
+      allow update, delete: if false;
+    }
+
+    match /referrals/{id} {
+      allow read: if signedIn();
+      allow create: if signedIn()
+        && id == request.auth.uid
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.referrerUid != request.auth.uid;
+      allow update, delete: if false;
+    }
 
     // ---------- pick'em entries: owner writes until the stage locks ----------
     match /pickemEntries/{entryId} {

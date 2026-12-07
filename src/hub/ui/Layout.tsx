@@ -22,6 +22,7 @@ const TOP_NAV: NavItem[] = [
 const EXTRA_NAV: NavItem[] = [
   { to: '/buzzer', label: '3D Броски', icon: 'target' },
   { to: '/compare', label: 'Сравнение 1v1', icon: 'swap' },
+  { to: '/checkin', label: 'QR-чек-ин арены', icon: 'check' },
   { to: '/about', label: 'Об игре', icon: 'info' },
   { to: '/leaderboard', label: 'Рейтинг', icon: 'trophy' },
 ];

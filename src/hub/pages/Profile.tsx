@@ -209,7 +209,50 @@ export default function Profile() {
               <span className="mute">Потрачено</span>
               <span className="mono">−{fmtInt(spent)}</span>
             </div>
-            <Link to="/store" className="btn btn--light btn--sm btn--block">Обменять в магазине <I.arrow /></Link>
+            <div className="row" style={{ gap: 8 }}>
+              <Link to="/store" className="btn btn--light btn--sm" style={{ flex: 1 }}>Магазин <I.arrow /></Link>
+              <Link to="/checkin" className="btn btn--ghost btn--sm" style={{ flex: 1 }}>QR-чек-ин</Link>
+            </div>
+          </section>
+
+          <section className="card" style={{ display: 'grid', gap: 12, borderTop: '2px solid var(--accent)' }}>
+            <div className="row" style={{ justifyContent: 'space-between', alignItems: 'center' }}>
+              <span className="label">Приведи друга</span>
+              <span className="chip chip--accent">+250 WMC каждому</span>
+            </div>
+            <p className="mute" style={{ fontSize: 13 }}>
+              Скинь другу свою ссылку — как только он войдёт через Google, вы оба получите по <b>+250 WMC</b> на прогнозы и магазин.
+            </p>
+            <div className="row" style={{ gap: 8 }}>
+              <input
+                className="input mono"
+                readOnly
+                style={{ flex: 1, fontSize: 12 }}
+                value={`${window.location.origin}/hub/?ref=${u.uid}`}
+                onFocus={(e) => e.currentTarget.select()}
+              />
+              <button
+                type="button"
+                className="btn btn--primary btn--sm"
+                onClick={() => {
+                  const link = `${window.location.origin}/hub/?ref=${u.uid}`;
+                  navigator.clipboard?.writeText(link).then(() => toast.ok('Ссылка скопирована!')).catch(() => toast.err('Не удалось скопировать'));
+                }}
+              >
+                Копировать
+              </button>
+            </div>
+            <div className="row" style={{ justifyContent: 'space-between', alignItems: 'center', fontSize: 13 }}>
+              <span className="mute">Приглашено друзей: <b className="mono">{fmtInt(u.referralsCount ?? 0)}</b></span>
+              <a
+                className="btn btn--sm btn--ghost"
+                href={`https://t.me/share/url?url=${encodeURIComponent(`${window.location.origin}/hub/?ref=${u.uid}`)}&text=${encodeURIComponent('Залетай в WMS Hub — забирай +750 WMC на старте, прогнозы, фэнтези и розыгрыш KIA K4!')}`}
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                Поделиться в Telegram
+              </a>
+            </div>
           </section>
 
           <section className="card">
