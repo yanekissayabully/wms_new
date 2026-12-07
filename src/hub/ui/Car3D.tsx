@@ -131,32 +131,38 @@ export function Car3D({ paint = '#ff5a14', modelUrl, height = '62vh' }: { paint?
       renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'high-performance' });
     } catch { setFailed(true); return; }
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.05;
+    renderer.toneMappingExposure = 1.25;
     renderer.shadowMap.enabled = true;
-    renderer.shadowMap.type = THREE.PCFShadowMap;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     el.appendChild(renderer.domElement);
 
     const scene = new THREE.Scene();
     const pmrem = new THREE.PMREMGenerator(renderer);
-    scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
-    scene.environmentIntensity = 0.55;
+    const envTex = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+    scene.environment = envTex;
+    scene.environmentIntensity = 1.25;
 
     const camera = new THREE.PerspectiveCamera(32, 1, 0.1, 100);
     camera.position.set(6.2, 2.1, 6.4);
 
-    // Studio lights: warm key, ember rim, cool fill.
-    const key = new THREE.SpotLight(0xffffff, 60, 30, 0.5, 0.6, 1.5);
-    key.position.set(3, 7, 4);
+    // Balanced automotive showroom lighting so the GLB's true paint color & reflections shine clearly.
+    scene.add(new THREE.HemisphereLight(0xf6f8ff, 0x26262e, 1.35));
+
+    const key = new THREE.DirectionalLight(0xffffff, 2.2);
+    key.position.set(5, 8, 6);
     key.castShadow = true;
     key.shadow.mapSize.set(1024, 1024);
     scene.add(key);
-    const rim = new THREE.SpotLight(0xff6a1f, 90, 30, 0.6, 0.8, 1.5);
-    rim.position.set(-6, 2.5, -4);
-    scene.add(rim);
-    const fill = new THREE.DirectionalLight(0x8fb8ff, 0.8);
-    fill.position.set(-4, 3, 6);
+
+    const fill = new THREE.DirectionalLight(0xdce8ff, 1.35);
+    fill.position.set(-6, 4.5, 5);
     scene.add(fill);
+
+    const rim = new THREE.DirectionalLight(0xfff0e0, 1.1);
+    rim.position.set(-4, 4, -7);
+    scene.add(rim);
 
     // Floor: glossy dark disc + soft contact shadow.
     const floor = new THREE.Mesh(new THREE.CircleGeometry(9, 64), new THREE.MeshStandardMaterial({ color: 0x0c0c0e, roughness: 0.72, metalness: 0.25 }));
@@ -180,7 +186,8 @@ export function Car3D({ paint = '#ff5a14', modelUrl, height = '62vh' }: { paint?
       Promise.all([
         import('three/addons/loaders/GLTFLoader.js'),
         import('three/addons/libs/meshopt_decoder.module.js'),
-      ]).then(([{ GLTFLoader }, { MeshoptDecoder }]) => {
+      ]).then(async ([{ GLTFLoader }, { MeshoptDecoder }]) => {
+        await MeshoptDecoder.ready;
         const loader = new GLTFLoader();
         loader.setMeshoptDecoder(MeshoptDecoder);
         loader.load(modelUrl, (gltf) => {
@@ -192,7 +199,17 @@ export function Car3D({ paint = '#ff5a14', modelUrl, height = '62vh' }: { paint?
           box.setFromObject(m);
           const c = box.getCenter(new THREE.Vector3());
           m.position.set(-c.x, -box.min.y, -c.z);
-          m.traverse((o) => { if ((o as THREE.Mesh).isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+          m.traverse((o) => {
+            const mesh = o as THREE.Mesh;
+            if (mesh.isMesh) {
+              mesh.castShadow = true;
+              mesh.receiveShadow = true;
+              const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+              mats.forEach((mt) => {
+                if (mt && 'envMapIntensity' in mt) (mt as THREE.MeshStandardMaterial).envMapIntensity = 1.2;
+              });
+            }
+          });
           turntable.add(m);
           setProgress(null);
         }, (e) => { if (e.total) setProgress(Math.round((e.loaded / e.total) * 100)); },
@@ -238,7 +255,7 @@ export function Car3D({ paint = '#ff5a14', modelUrl, height = '62vh' }: { paint?
       raf = requestAnimationFrame(loop);
       if (!visible) return;
       const t = (performance.now() - t0) / 1000;
-      rim.intensity = 80 + Math.sin(t * 1.3) * 18;
+      rim.intensity = 1.05 + Math.sin(t * 1.3) * 0.2;
       (ring.material as THREE.MeshBasicMaterial).opacity = 0.4 + Math.sin(t * 2) * 0.15;
       controls.update();
       renderer.render(scene, camera);
@@ -250,6 +267,7 @@ export function Car3D({ paint = '#ff5a14', modelUrl, height = '62vh' }: { paint?
       ro.disconnect(); io.disconnect();
       controls.dispose();
       renderer.dispose();
+      envTex.dispose();
       pmrem.dispose();
       scene.traverse((o) => {
         const m = o as THREE.Mesh;

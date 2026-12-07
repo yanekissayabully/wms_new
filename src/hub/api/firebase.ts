@@ -1,21 +1,28 @@
 // Firebase adapter (phase 1 of docs/HUB_SPEC.md). Enabled when VITE_FIREBASE_* env vars are set.
-// Reads come straight from Firestore (public collections + the user's own docs);
-// anything that touches coins, stock or validation goes through Cloud Functions.
+// Works out-of-the-box on the FREE Firebase Spark plan (Auth + Firestore only).
+// Set VITE_FIREBASE_FUNCTIONS=true on Blaze plan to route writes through Cloud Functions.
 import { initializeApp } from 'firebase/app';
 import { GoogleAuthProvider, getAuth, onAuthStateChanged, signInWithPopup, signOut, type User } from 'firebase/auth';
 import {
-  Timestamp, collection, deleteDoc, doc, getDocs, getFirestore, limit, onSnapshot, orderBy, query, serverTimestamp, setDoc, updateDoc, where,
+  Timestamp, collection, deleteDoc, doc, getDoc, getDocs, getFirestore, increment, limit, onSnapshot, orderBy, query,
+  runTransaction, serverTimestamp, setDoc, updateDoc, where, writeBatch,
   type DocumentData, type QuerySnapshot,
 } from 'firebase/firestore';
 import { getFunctions, httpsCallable } from 'firebase/functions';
 import { getDownloadURL, getStorage, ref as sref, uploadString } from 'firebase/storage';
 import { HubError, type AdminCol, type AdminOrder, type HubAdapter, type HubState, type World } from './adapter';
-import type {
-  FanRow, FantasyRound, FantasyTeam, Giveaway, HubEvent, LedgerEntry, Match, NewsItem, Order, PickemEntry, PickemStage,
-  Player, StatLine, StoreItem, Team, UserProfile,
+import { fantasyTeamPoints, scorePickem, validateFantasyTeam } from './scoring';
+import {
+  FANTASY,
+  type FanRow, type FantasyRound, type FantasyTeam, type Giveaway, type HubEvent, type LedgerEntry, type Match,
+  type NewsItem, type Order, type PickemEntry, type PickemStage, type Player, type StatLine, type StoreItem,
+  type Team, type UserProfile,
 } from './types';
 
 const EVENT_ID = import.meta.env.VITE_WMS_EVENT_ID || 'wms-basketball-s01';
+const USE_FUNCTIONS = import.meta.env.VITE_FIREBASE_FUNCTIONS === 'true';
+const NICK_RE = /^[a-zA-Zа-яА-ЯёЁ0-9_.-]{3,20}$/;
+const NICK_COOLDOWN_MS = 30 * 24 * 60 * 60 * 1000;
 const DATE_KEYS = new Set(['startsAt', 'endsAt', 'locksAt', 'opensAt', 'closesAt', 'drawAt', 'createdAt', 'updatedAt', 'nickChangedAt', 'publishedAt']);
 
 /** Firestore Timestamps -> ISO strings, recursively (the UI works with ISO dates). */
@@ -102,6 +109,50 @@ export function createFirebaseAdapter(): HubAdapter {
     emit();
   });
 
+  // Auto-create user doc on first sign-in when running on free Firebase Spark (no Cloud Functions).
+  let creatingUid: string | null = null;
+  async function ensureUserDoc(fu: User) {
+    if (creatingUid === fu.uid) return;
+    creatingUid = fu.uid;
+    try {
+      const baseRaw = (fu.displayName || '').replace(/[^a-zA-Zа-яА-ЯёЁ0-9_.-]/g, '').slice(0, 12);
+      const suffix = fu.uid.slice(0, 4).toLowerCase();
+      const nick = (baseRaw.length >= 3 ? `${baseRaw}_${suffix}` : `fan_${fu.uid.slice(0, 6).toLowerCase()}`).slice(0, 20);
+      const nickLower = nick.toLowerCase();
+      await runTransaction(db, async (tx) => {
+        const uRef = doc(db, 'users', fu.uid);
+        if ((await tx.get(uRef)).exists()) return;
+        const nRef = doc(db, 'nicknames', nickLower);
+        const nickTaken = (await tx.get(nRef)).exists();
+        const finalNick = nickTaken ? `fan_${fu.uid.slice(0, 8).toLowerCase()}` : nick;
+        const finalLower = finalNick.toLowerCase();
+        tx.set(uRef, {
+          nickname: finalNick,
+          nickLower: finalLower,
+          avatarUrl: fu.photoURL || '',
+          bio: '',
+          coins: 500,
+          badges: ['early'],
+          role: 'user',
+          stats: { pickem: 0, fantasy: 0, total: 0 },
+          createdAt: serverTimestamp(),
+        });
+        if (!nickTaken) tx.set(nRef, { uid: fu.uid, createdAt: serverTimestamp() });
+        tx.set(doc(db, 'ledger', `signup_${fu.uid}`), {
+          uid: fu.uid,
+          amount: 500,
+          type: 'signup',
+          title: 'Бонус за регистрацию',
+          createdAt: serverTimestamp(),
+        });
+      });
+    } catch (e) {
+      console.error('ensureUserDoc failed', e);
+    } finally {
+      if (creatingUid === fu.uid) creatingUid = null;
+    }
+  }
+
   // The signed-in user's own documents
   let offUser: (() => void)[] = [];
   onAuthStateChanged(auth, (fu: User | null) => {
@@ -122,7 +173,12 @@ export function createFirebaseAdapter(): HubAdapter {
     }).catch(() => {});
     offUser.push(
       onSnapshot(doc(db, 'users', uid), (d) => {
-        if (!d.exists()) { s.user = null; emit(); return; }
+        if (!d.exists()) {
+          s.user = null;
+          emit();
+          if (!USE_FUNCTIONS) void ensureUserDoc(fu);
+          return;
+        }
         const profile = fromFs({ uid, ...d.data() }) as UserProfile;
         if (isClaimAdmin) profile.role = 'admin';
         s.user = profile;
@@ -148,22 +204,146 @@ export function createFirebaseAdapter(): HubAdapter {
     async updateProfile(patch) {
       const id = uid();
       const p = { ...patch };
-      // Avatars arrive as data URLs from the cropper: store the file, keep only its URL.
+      // Avatars arrive as data URLs from the cropper: upload to Storage if available,
+      // otherwise keep the compressed data URL directly in Firestore (free Spark plan).
       if (p.avatarUrl?.startsWith('data:')) {
-        const r = sref(storage, `avatars/${id}/avatar.jpg`);
-        await uploadString(r, p.avatarUrl, 'data_url', { contentType: 'image/jpeg' });
-        p.avatarUrl = await getDownloadURL(r);
+        if (import.meta.env.VITE_FIREBASE_STORAGE_BUCKET && USE_FUNCTIONS) {
+          try {
+            const r = sref(storage, `avatars/${id}/avatar.jpg`);
+            await uploadString(r, p.avatarUrl, 'data_url', { contentType: 'image/jpeg' });
+            p.avatarUrl = await getDownloadURL(r);
+          } catch {
+            // Fallback to storing compact JPEG data URL directly in Firestore
+          }
+        }
       }
       await updateDoc(doc(db, 'users', id), p);
     },
-    async setNickname(nickname) { await call<{ nickname: string }>('setNickname')({ nickname }); },
+    async setNickname(nickname) {
+      if (USE_FUNCTIONS) { await call<{ nickname: string }>('setNickname')({ nickname }); return; }
+      const id = uid();
+      const clean = nickname.trim();
+      if (!NICK_RE.test(clean)) throw new HubError('Ник: 3–20 символов (буквы, цифры, _ . -)');
+      const lower = clean.toLowerCase();
+      await runTransaction(db, async (tx) => {
+        const uRef = doc(db, 'users', id);
+        const uSnap = await tx.get(uRef);
+        if (!uSnap.exists()) throw new HubError('Профиль ещё создаётся, попробуйте через секунду');
+        const u = uSnap.data();
+        if (u.nickLower === lower) return;
+        const last = u.nickChangedAt instanceof Timestamp ? u.nickChangedAt.toMillis() : 0;
+        if (last && Date.now() - last < NICK_COOLDOWN_MS) {
+          throw new HubError('Ник можно менять раз в 30 дней');
+        }
+        const nRef = doc(db, 'nicknames', lower);
+        if ((await tx.get(nRef)).exists()) throw new HubError('Этот ник уже занят');
+        if (u.nickLower) tx.delete(doc(db, 'nicknames', String(u.nickLower)));
+        tx.set(nRef, { uid: id, createdAt: serverTimestamp() });
+        tx.update(uRef, { nickname: clean, nickLower: lower, nickChangedAt: serverTimestamp() });
+      });
+    },
     async savePicks(stageId, picks) {
       const id = uid();
       await setDoc(doc(db, 'pickemEntries', `${stageId}_${id}`), { uid: id, stageId, eventId: EVENT_ID, picks, updatedAt: serverTimestamp() }, { merge: true });
     },
-    async saveFantasy(team) { await call<{ eventId: string; team: FantasyTeam }>('saveFantasyTeam')({ eventId: EVENT_ID, team }); },
-    async redeem(itemId, delivery) { return call<unknown, Order>('redeemItem')({ itemId, delivery }); },
-    async enterGiveaway() { await call<{ giveawayId?: string }>('enterGiveaway')({ giveawayId: parts.giveaway?.id }); },
+    async saveFantasy(team) {
+      if (USE_FUNCTIONS) { await call<{ eventId: string; team: FantasyTeam }>('saveFantasyTeam')({ eventId: EVENT_ID, team }); return; }
+      const id = uid();
+      const players = parts.players ?? [];
+      const check = validateFantasyTeam(team, players);
+      if (!check.ok) throw new HubError(check.errors[0] || 'Некорректный состав');
+      const now = Date.now();
+      const locked = (parts.rounds ?? []).some((r) => !r.scored && Date.parse(r.locksAt) <= now);
+      const tRef = doc(db, 'fantasyTeams', `${EVENT_ID}_${id}`);
+      const prevSnap = await getDoc(tRef);
+      const prev = prevSnap.exists() ? (fromFs(prevSnap.data()) as FantasyTeam) : null;
+      if (locked) throw new HubError('Текущий тур уже заблокирован');
+      let transfersLeft = prev ? prev.transfersLeft : FANTASY.freeTransfers;
+      if (prev) {
+        const prevSet = new Set([...prev.players, ...(prev.benchId ? [prev.benchId] : [])]);
+        const nextArr = [...team.players, ...(team.benchId ? [team.benchId] : [])];
+        const changed = nextArr.filter((pid) => !prevSet.has(pid)).length;
+        if (changed > transfersLeft) throw new HubError(`Осталось трансферов: ${transfersLeft}`);
+        transfersLeft = Math.max(0, transfersLeft - changed);
+      }
+      const saved: FantasyTeam & { uid: string; eventId: string; updatedAt: unknown } = {
+        ...team,
+        budget: Math.round((FANTASY.budget - check.spent) * 10) / 10,
+        transfersLeft,
+        history: prev?.history ?? [],
+        uid: id,
+        eventId: EVENT_ID,
+        updatedAt: serverTimestamp(),
+      };
+      await setDoc(tRef, saved);
+    },
+    async redeem(itemId, delivery) {
+      if (USE_FUNCTIONS) return call<unknown, Order>('redeemItem')({ itemId, delivery });
+      const id = uid();
+      const existingSnap = await getDocs(query(collection(db, 'orders'), where('uid', '==', id), where('itemId', '==', itemId)));
+      const activeCount = existingSnap.docs.filter((d) => d.data().status !== 'cancelled').length;
+      const orderId = `ord_${Date.now()}_${id.slice(0, 6)}`;
+      let created: Order | null = null;
+      await runTransaction(db, async (tx) => {
+        const uRef = doc(db, 'users', id);
+        const iRef = doc(db, 'storeItems', itemId);
+        const [uSnap, iSnap] = await Promise.all([tx.get(uRef), tx.get(iRef)]);
+        if (!uSnap.exists()) throw new HubError('Профиль не найден');
+        if (!iSnap.exists() || !iSnap.data().active) throw new HubError('Товар недоступен');
+        const item = iSnap.data() as StoreItem & { sold?: number };
+        const sold = item.sold ?? 0;
+        if (sold >= item.stock) throw new HubError('Товар закончился');
+        if (activeCount >= item.perUserLimit) throw new HubError(`Лимит на аккаунт: ${item.perUserLimit}`);
+        const coins = Number(uSnap.data().coins ?? 0);
+        if (coins < item.price) throw new HubError('Недостаточно WMC');
+        tx.update(uRef, { coins: increment(-item.price) });
+        tx.update(iRef, { sold: sold + 1 });
+        const orderBody = {
+          uid: id,
+          itemId,
+          title: item.title,
+          price: item.price,
+          status: 'new' as const,
+          delivery: delivery ?? null,
+          createdAt: serverTimestamp(),
+        };
+        tx.set(doc(db, 'orders', orderId), orderBody);
+        tx.set(doc(db, 'ledger', `store_${orderId}`), {
+          uid: id,
+          amount: -item.price,
+          type: 'store',
+          title: `Покупка: ${item.title}`,
+          createdAt: serverTimestamp(),
+        });
+        created = {
+          id: orderId,
+          itemId,
+          title: item.title,
+          price: item.price,
+          status: 'new',
+          delivery,
+          createdAt: new Date().toISOString(),
+        };
+      });
+      return created!;
+    },
+    async enterGiveaway() {
+      if (USE_FUNCTIONS) { await call<{ giveawayId?: string }>('enterGiveaway')({ giveawayId: parts.giveaway?.id }); return; }
+      const id = uid();
+      const gid = parts.giveaway?.id;
+      if (!gid) throw new HubError('Розыгрыш не найден');
+      await runTransaction(db, async (tx) => {
+        const gRef = doc(db, 'giveaways', gid);
+        const eRef = doc(db, 'giveawayEntries', `${gid}_${id}`);
+        const [gSnap, eSnap] = await Promise.all([tx.get(gRef), tx.get(eRef)]);
+        if (!gSnap.exists()) throw new HubError('Розыгрыш не найден');
+        if (eSnap.exists()) return;
+        const g = fromFs(gSnap.data()) as Giveaway;
+        if (Date.parse(g.closesAt) <= Date.now()) throw new HubError('Приём заявок закрыт');
+        tx.set(eRef, { uid: id, giveawayId: gid, eventId: EVENT_ID, createdAt: serverTimestamp() });
+        tx.update(gRef, { entrants: (g.entrants ?? 0) + 1 });
+      });
+    },
 
     admin: {
       async save(col, d) {
@@ -177,16 +357,112 @@ export function createFirebaseAdapter(): HubAdapter {
         const q = await getDocs(query(collection(db, 'orders'), orderBy('createdAt', 'desc'), limit(300)));
         return list<AdminOrder>(q);
       },
-      async setOrderStatus(orderId, status) { await call<{ orderId: string; status: string }>('setOrderStatus')({ orderId, status }); },
-      async grantCoins(amount, reason) { await call<{ uid: string; amount: number; reason: string }>('adjustCoins')({ uid: uid(), amount, reason }); },
+      async setOrderStatus(orderId, status) {
+        if (USE_FUNCTIONS) { await call<{ orderId: string; status: string }>('setOrderStatus')({ orderId, status }); return; }
+        await runTransaction(db, async (tx) => {
+          const oRef = doc(db, 'orders', orderId);
+          const oSnap = await tx.get(oRef);
+          if (!oSnap.exists()) throw new HubError('Заказ не найден');
+          const o = oSnap.data();
+          const prevStatus = o.status;
+          tx.update(oRef, { status });
+          if (status === 'cancelled' && prevStatus !== 'cancelled') {
+            tx.update(doc(db, 'users', o.uid), { coins: increment(Number(o.price ?? 0)) });
+            tx.set(doc(db, 'ledger', `refund_${orderId}`), {
+              uid: o.uid,
+              amount: Number(o.price ?? 0),
+              type: 'refund',
+              title: `Возврат: ${o.title}`,
+              createdAt: serverTimestamp(),
+            });
+          }
+        });
+      },
+      async grantCoins(amount, reason) {
+        if (USE_FUNCTIONS) { await call<{ uid: string; amount: number; reason: string }>('adjustCoins')({ uid: uid(), amount, reason }); return; }
+        const id = uid();
+        const batch = writeBatch(db);
+        batch.update(doc(db, 'users', id), { coins: increment(amount) });
+        batch.set(doc(db, 'ledger', `admin_${Date.now()}_${id.slice(0, 6)}`), {
+          uid: id,
+          amount,
+          type: 'admin',
+          title: reason || 'Корректировка баланса',
+          createdAt: serverTimestamp(),
+        });
+        await batch.commit();
+      },
       async runJob(job, id) {
+        if (USE_FUNCTIONS) {
+          if (job === 'settlePickem') {
+            const st = parts.pickem?.find((x) => x.id === id);
+            const r = await call<{ stageId: string; results: unknown }, { entries: number; paid: number }>('settlePickemStage')({ stageId: id, results: st?.results ?? {} });
+            return `Подсчитано прогнозов: ${r.entries}, выплат: ${r.paid}`;
+          }
+          const r = await call<{ roundId: string }, { teams: number }>('scoreFantasyRound')({ roundId: id });
+          return `Подсчитано составов: ${r.teams}`;
+        }
         if (job === 'settlePickem') {
           const st = parts.pickem?.find((x) => x.id === id);
-          const r = await call<{ stageId: string; results: unknown }, { entries: number; paid: number }>('settlePickemStage')({ stageId: id, results: st?.results ?? {} });
-          return `Подсчитано прогнозов: ${r.entries}, выплат: ${r.paid}`;
+          if (!st || !st.results) throw new HubError('Сначала заполните результаты этапа');
+          const snap = await getDocs(query(collection(db, 'pickemEntries'), where('stageId', '==', id)));
+          let paid = 0;
+          const batch = writeBatch(db);
+          for (const d of snap.docs) {
+            const entry = fromFs(d.data()) as PickemEntry & { uid: string };
+            const res = scorePickem(st, entry);
+            batch.update(d.ref, { score: res.total });
+            if (res.total > 0 && entry.uid) {
+              paid++;
+              batch.update(doc(db, 'users', entry.uid), {
+                coins: increment(res.total),
+                'stats.pickem': increment(res.total),
+                'stats.total': increment(res.total),
+              });
+              batch.set(doc(db, 'ledger', `pickem_${id}_${entry.uid}`), {
+                uid: entry.uid,
+                amount: res.total,
+                type: 'pickem',
+                title: `Pick'em: ${st.title}`,
+                createdAt: serverTimestamp(),
+              });
+            }
+          }
+          batch.update(doc(db, 'pickemStages', id), { settled: true });
+          await batch.commit();
+          return `Подсчитано прогнозов: ${snap.size}, выплат: ${paid}`;
         }
-        const r = await call<{ roundId: string }, { teams: number }>('scoreFantasyRound')({ roundId: id });
-        return `Подсчитано составов: ${r.teams}`;
+        const round = parts.rounds?.find((x) => x.id === id);
+        if (!round) throw new HubError('Тур не найден');
+        const teamsSnap = await getDocs(query(collection(db, 'fantasyTeams'), where('eventId', '==', EVENT_ID)));
+        const batch = writeBatch(db);
+        for (const d of teamsSnap.docs) {
+          const t = fromFs(d.data()) as FantasyTeam & { uid: string };
+          if (t.history?.some((h) => h.roundId === id)) continue;
+          const pts = fantasyTeamPoints(t, parts.stats ?? [], parts.matches ?? [], round.matchIds);
+          const wmc = Math.round(pts * FANTASY.coinsPerPoint);
+          batch.update(d.ref, {
+            history: [...(t.history ?? []), { roundId: id, points: pts }],
+            transfersLeft: FANTASY.freeTransfers,
+          });
+          if (wmc > 0 && t.uid) {
+            batch.update(doc(db, 'users', t.uid), {
+              coins: increment(wmc),
+              'stats.fantasy': increment(pts),
+              'stats.total': increment(pts),
+            });
+            batch.set(doc(db, 'ledger', `fantasy_${id}_${t.uid}`), {
+              uid: t.uid,
+              amount: wmc,
+              type: 'fantasy_round',
+              title: `Фэнтези: ${round.title} (${pts} очк.)`,
+              createdAt: serverTimestamp(),
+            });
+          }
+        }
+        batch.update(doc(db, 'fantasyRounds', id), { scored: true });
+        await batch.commit();
+        return `Подсчитано составов: ${teamsSnap.size}`;
       },
     },
   };

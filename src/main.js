@@ -593,17 +593,40 @@ function buildMagnetic() {
 function buildForm() {
   const form = $('#contact');
   const input = $('input', form);
+  const btn = $('button[type="submit"]', form);
   const note = $('.signup__note', form);
-  form.addEventListener('submit', (e) => {
+  form.addEventListener('submit', async (e) => {
     e.preventDefault();
     const v = input.value.trim();
     const ok = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v) || /^@?[a-zA-Z0-9_]{4,32}$/.test(v);
     note.classList.toggle('is-ok', ok);
     note.classList.toggle('is-err', !ok);
     if (!ok) { note.textContent = 'Проверьте адрес: нужна почта или ник в телеграме.'; return; }
-    // TODO: подключить отправку заявки (CRM, бот или почта).
-    note.textContent = 'Готово. Напишем, как только назовём дату первого матча.';
-    input.value = '';
+
+    if (btn) btn.disabled = true;
+    note.classList.remove('is-err', 'is-ok');
+    note.textContent = 'Отправляем заявку…';
+    try {
+      const r = await fetch('/api/lead', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ contact: v, source: 'Лендинг WMS' }),
+      });
+      const data = await r.json().catch(() => ({}));
+      if (r.ok && data.ok) {
+        note.classList.add('is-ok');
+        note.textContent = 'Готово! Заявка улетела в Telegram. Напишем, как только назовём дату первого матча.';
+        input.value = '';
+      } else {
+        note.classList.add('is-err');
+        note.textContent = data.error || 'Не удалось отправить. Попробуйте чуть позже.';
+      }
+    } catch {
+      note.classList.add('is-err');
+      note.textContent = 'Ошибка сети. Проверьте подключение и попробуйте ещё раз.';
+    } finally {
+      if (btn) btn.disabled = false;
+    }
   });
 }
 
