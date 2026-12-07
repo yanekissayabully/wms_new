@@ -2,7 +2,7 @@
 // Works out-of-the-box on the FREE Firebase Spark plan (Auth + Firestore only).
 // Set VITE_FIREBASE_FUNCTIONS=true on Blaze plan to route writes through Cloud Functions.
 import { initializeApp } from 'firebase/app';
-import { GoogleAuthProvider, getAuth, onAuthStateChanged, signInWithPopup, signOut, type User } from 'firebase/auth';
+import { GoogleAuthProvider, getAuth, onAuthStateChanged, signInWithPopup, signInWithRedirect, signOut, type User } from 'firebase/auth';
 import {
   Timestamp, collection, deleteDoc, doc, getDoc, getDocs, getFirestore, increment, limit, onSnapshot, orderBy, query,
   runTransaction, serverTimestamp, setDoc, updateDoc, where, writeBatch,
@@ -258,7 +258,19 @@ export function createFirebaseAdapter(): HubAdapter {
   return {
     mode: 'firebase',
     subscribe(cb) { listeners.add(cb); cb({ ...s }); return () => listeners.delete(cb); },
-    async signIn() { await signInWithPopup(auth, new GoogleAuthProvider()); },
+    async signIn() {
+      const provider = new GoogleAuthProvider();
+      try {
+        await signInWithPopup(auth, provider);
+      } catch (e) {
+        const code = (e as { code?: string })?.code;
+        if (code === 'auth/popup-blocked' || code === 'auth/operation-not-supported-in-this-environment') {
+          await signInWithRedirect(auth, provider);
+          return;
+        }
+        throw e;
+      }
+    },
     async signOut() { await signOut(auth); },
     async updateProfile(patch) {
       const id = uid();
